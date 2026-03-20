@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>课程详情 — 教案管理平台</title>
+  <link rel="stylesheet" href="/app/css/style.css">
+  <style>
+    /* 课程页面整体布局：左侧目录 + 右侧内容 */
+    .course-layout {
+      display: flex;
+      height: calc(100vh - 60px);
+      overflow: hidden;
+    }
+
+    /* 左侧目录树 */
+    .course-toc {
+      width: 300px;
+      min-width: 260px;
+      max-width: 360px;
+      background: #fff;
+      border-right: 1px solid #E5E7EB;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .course-toc-header {
+      padding: 16px;
+      border-bottom: 1px solid #E5E7EB;
+      background: #F9FAFB;
+    }
+    .course-toc-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #111827;
+      margin: 0;
+      line-height: 1.4;
+    }
+    .course-toc-meta {
+      font-size: 12px;
+      color: #6B7280;
+      margin-top: 4px;
+    }
+    .toc-tree {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 0;
+    }
+    .toc-tree::-webkit-scrollbar { width: 4px; }
+    .toc-tree::-webkit-scrollbar-thumb { background: #D1D5DB; border-radius: 2px; }
+
+    /* 目录树节点 */
+    .toc-unit { }
+    .toc-unit-header {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #374151;
+      cursor: pointer;
+      user-select: none;
+      transition: background .1s;
+    }
+    .toc-unit-header:hover { background: #F3F4F6; }
+    .toc-arrow {
+      font-size: 10px;
+      color: #9CA3AF;
+      transition: transform .2s;
+      flex-shrink: 0;
+    }
+    .toc-arrow.open { transform: rotate(90deg); }
+    .toc-unit-body { display: none; }
+    .toc-unit-body.open { display: block; }
+
+    .toc-part-header {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 16px 6px 28px;
+      font-size: 12px;
+      font-weight: 500;
+      color: #4B5563;
+      cursor: pointer;
+      user-select: none;
+      transition: background .1s;
+    }
+    .toc-part-header:hover { background: #F3F4F6; }
+    .toc-part-body { display: none; }
+    .toc-part-body.open { display: block; }
+
+    .toc-section-header {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 16px 5px 40px;
+      font-size: 12px;
+      color: #6B7280;
+      cursor: pointer;
+      user-select: none;
+      transition: background .1s;
+    }
+    .toc-section-header:hover { background: #F3F4F6; }
+    .toc-section-body { display: none; }
+    .toc-section-body.open { display: block; }
+
+    .toc-task {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 16px 5px 52px;
+      font-size: 12px;
+      color: #6B7280;
+      cursor: pointer;
+      border-left: 2px solid transparent;
+      transition: background .1s, color .1s, border-color .1s;
+      line-height: 1.4;
+    }
+    .toc-task:hover { background: #F0F9FF; color: #2563EB; }
+    .toc-task.active {
+      background: #EFF6FF;
+      color: #2563EB;
+      border-left-color: #2563EB;
+      font-weight: 500;
+    }
+    .toc-task-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #D1D5DB;
+      flex-shrink: 0;
+    }
+    .toc-task.active .toc-task-dot { background: #2563EB; }
+
+    /* 直属于 unit/part 的 task（缩进更少） */
+    .toc-task.level-unit { padding-left: 36px; }
+    .toc-task.level-part { padding-left: 44px; }
+
+    /* 右侧内容区 */
+    .course-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 32px;
+      background: #F9FAFB;
+    }
+    .course-content::-webkit-scrollbar { width: 6px; }
+    .course-content::-webkit-scrollbar-thumb { background: #D1D5DB; border-radius: 3px; }
+
+    .content-card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 28px 32px;
+      max-width: 860px;
+      margin: 0 auto;
+      box-shadow: 0 1px 4px rgba(0,0,0,.06);
+    }
+
+    .content-breadcrumb {
+      font-size: 12px;
+      color: #9CA3AF;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .content-breadcrumb span { color: #6B7280; }
+
+    .content-actions {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px solid #F3F4F6;
+    }
+
+    /* 课程 HTML 内容样式 */
+    .material-html h2 { font-size: 20px; margin-bottom: 12px; color: #111827; }
+    .material-html h4 { font-size: 14px; color: #6B7280; margin: 16px 0 8px; }
+    .material-html p { line-height: 1.8; color: #374151; margin-bottom: 12px; }
+    .material-html audio { width: 100%; margin: 12px 0; }
+    .material-html video { width: 100%; border-radius: 8px; margin: 12px 0; }
+    .material-html img { max-width: 100%; border-radius: 6px; }
+    .material-html .saying-block {
+      background: #F0FDF4;
+      border-left: 4px solid #16A34A;
+      border-radius: 0 8px 8px 0;
+      padding: 16px 20px;
+      margin: 16px 0;
+    }
+    .material-html .saying-block p { margin-bottom: 8px; }
+    .material-html .task-header { margin-bottom: 20px; }
+    .material-html .task-title { font-size: 20px; font-weight: 600; color: #111827; }
+    .material-html .task-title-cn { font-size: 14px; color: #6B7280; margin-top: 4px; }
+    .material-html .task-subtitle { font-size: 14px; color: #374151; font-style: italic; margin-top: 4px; }
+    .material-html .task-author { font-size: 13px; color: #9CA3AF; margin-top: 6px; }
+    .material-html .passage-block p { line-height: 2; }
+    .material-html .transcript-block {
+      background: #F9FAFB;
+      border-radius: 8px;
+      padding: 16px;
+      margin-top: 16px;
+    }
+    .material-html .exercise-block { margin-top: 16px; }
+
+    /* 欢迎页 */
+    .welcome-card {
+      text-align: center;
+      padding: 60px 20px;
+      color: #6B7280;
+    }
+    .welcome-card .icon { font-size: 56px; margin-bottom: 16px; }
+    .welcome-card h2 { font-size: 20px; color: #374151; margin-bottom: 8px; }
+    .welcome-card p { font-size: 14px; }
+
+    /* View toggle buttons */
+    .view-toggle {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .view-toggle-btn {
+      padding: 6px 14px;
+      border: 1px solid #D1D5DB;
+      border-radius: 6px;
+      background: #fff;
+      color: #6B7280;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .view-toggle-btn:hover { background: #F3F4F6; }
+    .view-toggle-btn.active {
+      background: #2563EB;
+      color: #fff;
+      border-color: #2563EB;
+    }
+
+    /* JSON view */
+    .json-view {
+      background: #1E293B;
+      border-radius: 8px;
+      padding: 16px;
+      overflow: auto;
+      max-height: 70vh;
+      font-family: 'Fira Code', 'Consolas', 'Monaco', monospace;
+      font-size: 13px;
+      line-height: 1.6;
+      color: #E2E8F0;
+    }
+    .json-view .json-key { color: #7DD3FC; }
+    .json-view .json-string { color: #86EFAC; }
+    .json-view .json-number { color: #FDE68A; }
+    .json-view .json-boolean { color: #C4B5FD; }
+    .json-view .json-null { color: #9CA3AF; font-style: italic; }
+  </style>
+</head>
+<body>
+<div class="layout">
+  <div id="sidebar"></div>
+  <div class="main-wrap" style="display:flex;flex-direction:column;overflow:hidden;">
+    <!-- 顶栏 -->
+    <div class="topbar">
+      <button class="btn btn-secondary" onclick="history.back()" style="margin-right:12px;">← 返回</button>
+      <h1 id="page-title" style="flex:1;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">加载中...</h1>
+      <button class="btn btn-primary" id="btn-create" style="display:none;" onclick="createPlan()">基于此教材创建教案</button>
+    </div>
+
+    <!-- 课程主区域 -->
+    <div class="course-layout" id="course-layout">
+      <div class="spinner-wrap" style="flex:1;"><div class="spinner"></div></div>
+    </div>
+  </div>
+</div>
+<script src="/app/js/api.js?v=2"></script>
+<script src="/app/js/utils.js"></script>
+<script>
+  if (!requireAuth()) {}
+
+  var params = new URLSearchParams(location.search);
+  var siteConfigId = params.get('site_config_id');
+  var initMaterialId = params.get('id');
+  var currentMaterialId = null;
+  var treeData = null;
+  var currentViewMode = 'html'; // 'html' or 'json'
+  var cachedMaterial = null; // Cache the current material data
+  var cachedRawJson = null; // Cache the current raw JSON data
+
+  async function init() {
+    renderNav('materials');
+    if (!siteConfigId) {
+      // 兼容旧链接（只有 id=xxx）
+      var legacyId = params.get('id');
+      if (legacyId) { loadSingleMaterial(legacyId); return; }
+      document.getElementById('course-layout').innerHTML =
+        '<div class="empty-state"><div class="icon">⚠️</div><p>缺少课程参数</p></div>';
+      return;
+    }
+
+    try {
+      treeData = await API.getCourseTree(siteConfigId);
+      document.getElementById('page-title').textContent = treeData.course_title;
+      renderCourseLayout(treeData);
+
+      // 默认展示第一个 task，或者指定的 id
+      var defaultId = initMaterialId || findFirstTaskId(treeData);
+      if (defaultId) loadTask(defaultId);
+    } catch(e) {
+      document.getElementById('course-layout').innerHTML =
+        '<div class="empty-state"><div class="icon">⚠️</div><p>加载失败：' + escapeHtml(e.message) + '</p></div>';
+    }
+  }
+
+  function findFirstTaskId(tree) {
+    for (var u of tree.units) {
+      if (u.tasks && u.tasks.length) return u.tasks[0].id;
+      for (var p of u.parts) {
+        if (p.tasks && p.tasks.length) return p.tasks[0].id;
+        for (var s of p.sections) {
+          if (s.tasks && s.tasks.length) return s.tasks[0].id;
+        }
+      }
+    }
+    return tree.course_material_id || null;
+  }
+
+  function renderCourseLayout(tree) {
+    var tocHtml = '';
+    tree.units.forEach(function(unit, ui) {
+      var unitId = 'unit-' + ui;
+      tocHtml += '<div class="toc-unit">';
+      tocHtml += '<div class="toc-unit-header" onclick="toggleNode(\'' + unitId + '\')">'
+        + '<span class="toc-arrow" id="arr-' + unitId + '">▶</span>'
+        + escapeHtml(unit.name)
+        + '</div>';
+      tocHtml += '<div class="toc-unit-body" id="body-' + unitId + '">';
+
+      // 直属于 Unit 的 task
+      (unit.tasks || []).forEach(function(task) {
+        tocHtml += '<div class="toc-task level-unit" id="task-' + task.id + '" onclick="loadTask(' + task.id + ')">'
+          + '<span class="toc-task-dot"></span>' + escapeHtml(task.title) + '</div>';
+      });
+
+      unit.parts.forEach(function(part, pi) {
+        var partId = 'part-' + ui + '-' + pi;
+        tocHtml += '<div class="toc-part-header" onclick="toggleNode(\'' + partId + '\')">'
+          + '<span class="toc-arrow" id="arr-' + partId + '">▶</span>'
+          + escapeHtml(part.name)
+          + '</div>';
+        tocHtml += '<div class="toc-part-body" id="body-' + partId + '">';
+
+        // 直属于 Part 的 task
+        (part.tasks || []).forEach(function(task) {
+          tocHtml += '<div class="toc-task level-part" id="task-' + task.id + '" onclick="loadTask(' + task.id + ')">'
+            + '<span class="toc-task-dot"></span>' + escapeHtml(task.title) + '</div>';
+        });
+
+        part.sections.forEach(function(sec, si) {
+          var secId = 'sec-' + ui + '-' + pi + '-' + si;
+          tocHtml += '<div class="toc-section-header" onclick="toggleNode(\'' + secId + '\')">'
+            + '<span class="toc-arrow" id="arr-' + secId + '">▶</span>'
+            + escapeHtml(sec.name)
+            + '</div>';
+          tocHtml += '<div class="toc-section-body" id="body-' + secId + '">';
+          (sec.tasks || []).forEach(function(task) {
+            tocHtml += '<div class="toc-task" id="task-' + task.id + '" onclick="loadTask(' + task.id + ')">'
+              + '<span class="toc-task-dot"></span>' + escapeHtml(task.title) + '</div>';
+          });
+          tocHtml += '</div>'; // section-body
+        });
+
+        tocHtml += '</div>'; // part-body
+      });
+
+      tocHtml += '</div></div>'; // unit-body, unit
+    });
+
+    var totalUnits = tree.units.length;
+    document.getElementById('course-layout').innerHTML =
+      '<div class="course-toc">'
+      + '<div class="course-toc-header">'
+      + '<p class="course-toc-title">📋 课程目录</p>'
+      + '<div class="course-toc-meta">' + totalUnits + ' 个单元 · ' + tree.total_tasks + ' 个任务</div>'
+      + '</div>'
+      + '<div class="toc-tree">' + tocHtml + '</div>'
+      + '</div>'
+      + '<div class="course-content" id="course-content">'
+      + '<div class="content-card"><div class="welcome-card">'
+      + '<div class="icon">📖</div>'
+      + '<h2>' + escapeHtml(tree.course_title) + '</h2>'
+      + '<p>请从左侧目录选择一个任务开始学习</p>'
+      + '</div></div>'
+      + '</div>';
+  }
+
+  function toggleNode(nodeId) {
+    var body = document.getElementById('body-' + nodeId);
+    var arr = document.getElementById('arr-' + nodeId);
+    if (!body) return;
+    var isOpen = body.classList.contains('open');
+    body.classList.toggle('open', !isOpen);
+    arr.classList.toggle('open', !isOpen);
+  }
+
+  function expandParentsOf(materialId) {
+    // 找到 task 节点，展开其所有父节点
+    var taskEl = document.getElementById('task-' + materialId);
+    if (!taskEl) return;
+    var el = taskEl.parentElement;
+    while (el) {
+      if (el.classList.contains('toc-unit-body') ||
+          el.classList.contains('toc-part-body') ||
+          el.classList.contains('toc-section-body')) {
+        el.classList.add('open');
+        var nodeId = el.id.replace('body-', '');
+        var arr = document.getElementById('arr-' + nodeId);
+        if (arr) arr.classList.add('open');
+      }
+      el = el.parentElement;
+    }
+  }
+
+  async function loadTask(materialId) {
+    currentMaterialId = materialId;
+    currentViewMode = 'html';
+    cachedMaterial = null;
+    cachedRawJson = null;
+
+    // 高亮当前节点
+    document.querySelectorAll('.toc-task.active').forEach(function(el) { el.classList.remove('active'); });
+    var taskEl = document.getElementById('task-' + materialId);
+    if (taskEl) {
+      taskEl.classList.add('active');
+      expandParentsOf(materialId);
+      // 滚动到可见
+      taskEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+
+    var contentEl = document.getElementById('course-content');
+    contentEl.innerHTML = '<div class="spinner-wrap"><div class="spinner"></div></div>';
+
+    try {
+      var m = await API.getMaterial(materialId);
+      cachedMaterial = m;
+
+      // 构建面包屑
+      var breadcrumb = [];
+      if (m.chapter) breadcrumb.push(escapeHtml(m.chapter));
+      if (m.section) {
+        m.section.split(' > ').forEach(function(s) { breadcrumb.push(escapeHtml(s)); });
+      }
+      breadcrumb.push('<span>' + escapeHtml(m.title) + '</span>');
+      var breadcrumbHtml = breadcrumb.join(' <span style="color:#D1D5DB">/</span> ');
+
+      // 显示创建教案按钮
+      var btnCreate = document.getElementById('btn-create');
+      if (btnCreate) btnCreate.style.display = '';
+
+      // Build view toggle if raw JSON is available
+      var toggleHtml = '';
+      if (m.has_raw_json) {
+        toggleHtml = '<div class="view-toggle">'
+          + '<button class="view-toggle-btn active" id="btn-view-html" onclick="switchView(\'html\')">' + '📄 渲染视图' + '</button>'
+          + '<button class="view-toggle-btn" id="btn-view-json" onclick="switchView(\'json\')">' + '🔧 原始JSON' + '</button>'
+          + '</div>';
+      }
+
+      contentEl.innerHTML =
+        '<div class="content-card">'
+        + '<div class="content-breadcrumb">' + breadcrumbHtml + '</div>'
+        + toggleHtml
+        + '<div id="material-content-area">'
+        + '<div class="material-html">' + (m.content || '<p style="color:#9CA3AF">暂无内容</p>') + '</div>'
+        + '</div>'
+        + '<div class="content-actions">'
+        + '<button class="btn btn-primary" onclick="createPlan()">基于此任务创建教案</button>'
+        + '</div>'
+        + '</div>';
+    } catch(e) {
+      contentEl.innerHTML =
+        '<div class="content-card"><div class="empty-state"><div class="icon">⚠️</div><p>加载失败：' + escapeHtml(e.message) + '</p></div></div>';
+    }
+  }
+
+  async function switchView(mode) {
+    if (mode === currentViewMode) return;
+    currentViewMode = mode;
+
+    // Toggle button active state
+    var btnHtml = document.getElementById('btn-view-html');
+    var btnJson = document.getElementById('btn-view-json');
+    if (btnHtml) btnHtml.classList.toggle('active', mode === 'html');
+    if (btnJson) btnJson.classList.toggle('active', mode === 'json');
+
+    var area = document.getElementById('material-content-area');
+    if (!area) return;
+
+    if (mode === 'html') {
+      // Show HTML rendered content
+      area.innerHTML = '<div class="material-html">' + (cachedMaterial.content || '<p style="color:#9CA3AF">暂无内容</p>') + '</div>';
+    } else if (mode === 'json') {
+      // Load and show raw JSON
+      if (cachedRawJson !== null) {
+        area.innerHTML = '<div class="json-view">' + formatJsonHtml(cachedRawJson) + '</div>';
+      } else {
+        area.innerHTML = '<div class="spinner-wrap"><div class="spinner"></div></div>';
+        try {
+          cachedRawJson = await API.getMaterialRawJson(currentMaterialId);
+          area.innerHTML = '<div class="json-view">' + formatJsonHtml(cachedRawJson) + '</div>';
+        } catch(e) {
+          area.innerHTML = '<div class="empty-state"><p style="color:#EF4444">加载原始JSON失败：' + escapeHtml(e.message) + '</p></div>';
+        }
+      }
+    }
+  }
+
+  function formatJsonHtml(obj) {
+    // Pretty-print JSON with syntax highlighting
+    var jsonStr = JSON.stringify(obj, null, 2);
+    // Escape HTML
+    jsonStr = jsonStr.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    // Add syntax highlighting
+    jsonStr = jsonStr.replace(
+      /"([^"]+)"\s*:/g,
+      '<span class="json-key">"$1"</span>:'
+    );
+    jsonStr = jsonStr.replace(
+      /:\s*"([^"]*)"/g,
+      ': <span class="json-string">"$1"</span>'
+    );
+    jsonStr = jsonStr.replace(
+      /:\s*(\d+\.?\d*)/g,
+      ': <span class="json-number">$1</span>'
+    );
+    jsonStr = jsonStr.replace(
+      /:\s*(true|false)/g,
+      ': <span class="json-boolean">$1</span>'
+    );
+    jsonStr = jsonStr.replace(
+      /:\s*null/g,
+      ': <span class="json-null">null</span>'
+    );
+    return '<pre style="margin:0;white-space:pre-wrap;word-break:break-all;">' + jsonStr + '</pre>';
+  }
+
+  async function loadSingleMaterial(id) {
+    // 兼容旧链接
+    document.getElementById('course-layout').innerHTML =
+      '<div style="flex:1;padding:24px;overflow-y:auto;" id="course-content">'
+      + '<div class="spinner-wrap"><div class="spinner"></div></div>'
+      + '</div>';
+    try {
+      var m = await API.getMaterial(id);
+      document.getElementById('page-title').textContent = m.title;
+      document.getElementById('course-content').innerHTML =
+        '<div class="content-card">'
+        + '<div class="material-html">' + (m.content || '<p>暂无内容</p>') + '</div>'
+        + '</div>';
+    } catch(e) {
+      document.getElementById('course-content').innerHTML =
+        '<div class="empty-state"><div class="icon">⚠️</div><p>加载失败：' + escapeHtml(e.message) + '</p></div>';
+    }
+  }
+
+  function createPlan() {
+    if (currentMaterialId) {
+      window.location.href = '/app/lesson_plan_create.html?material_id=' + currentMaterialId;
+    }
+  }
+
+  init();
+</script>
+</body>
+</html>

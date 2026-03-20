@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>创建教案 — 教案管理平台</title>
+  <link rel="stylesheet" href="/app/css/style.css">
+  <style>
+    .steps { display:flex; gap:0; margin-bottom:28px; }
+    .step { flex:1; text-align:center; padding:12px 8px; background:#F3F4F6; font-size:13px; color:#9CA3AF; border-bottom:2px solid #E5E7EB; }
+    .step.active { color:#4F46E5; background:#EEF2FF; border-bottom-color:#4F46E5; font-weight:600; }
+    .step.done { color:#059669; background:#F0FDF4; border-bottom-color:#059669; }
+    .step-content { display:none; }
+    .step-content.active { display:block; }
+    .template-pick, .material-pick { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:12px; max-height:320px; overflow-y:auto; padding:4px; }
+    .pick-item { border:2px solid #E5E7EB; border-radius:10px; padding:14px; cursor:pointer; transition:all .2s; }
+    .pick-item:hover { border-color:#818CF8; }
+    .pick-item.selected { border-color:#4F46E5; background:#EEF2FF; }
+    .pick-item h4 { font-size:14px; font-weight:600; margin-bottom:4px; }
+    .pick-item p { font-size:12px; color:#6B7280; }
+    /* Material tree styles */
+    .mat-course-list { display:flex; flex-direction:column; gap:12px; max-height:500px; overflow-y:auto; padding:4px; }
+    .mat-course-card { border:2px solid #E5E7EB; border-radius:10px; padding:16px; transition:all .2s; }
+    .mat-course-card.expanded { border-color:#818CF8; }
+    .mat-course-header { display:flex; align-items:center; justify-content:space-between; cursor:pointer; }
+    .mat-course-header:hover { opacity:.85; }
+    .mat-course-header h4 { font-size:15px; font-weight:600; color:#1E1B4B; }
+    .mat-course-header .mat-meta { font-size:12px; color:#9CA3AF; }
+    .mat-course-actions { display:flex; gap:8px; align-items:center; }
+    .mat-btn-select { padding:4px 12px; border-radius:6px; font-size:12px; font-weight:500; cursor:pointer; border:1px solid #D1D5DB; background:#fff; color:#374151; transition:all .2s; }
+    .mat-btn-select:hover { border-color:#4F46E5; color:#4F46E5; }
+    .mat-btn-select.active { background:#4F46E5; color:#fff; border-color:#4F46E5; }
+    .mat-btn-expand { padding:4px 10px; border-radius:6px; font-size:12px; cursor:pointer; border:1px solid #D1D5DB; background:#fff; color:#6B7280; transition:all .2s; }
+    .mat-btn-expand:hover { border-color:#818CF8; color:#4F46E5; }
+    .mat-tree { padding:12px 0 0 0; display:none; }
+    .mat-tree.open { display:block; }
+    .mat-tree-unit { margin-bottom:8px; }
+    .mat-tree-unit-name { font-size:13px; font-weight:600; color:#374151; padding:6px 10px; background:#F9FAFB; border-radius:6px; margin-bottom:4px; }
+    .mat-tree-part { padding-left:16px; margin-bottom:4px; }
+    .mat-tree-part-name { font-size:12px; font-weight:600; color:#6B7280; padding:4px 8px; }
+    .mat-tree-section { padding-left:16px; margin-bottom:2px; }
+    .mat-tree-section-name { font-size:12px; color:#9CA3AF; padding:3px 8px; font-style:italic; }
+    .mat-tree-tasks { padding-left:16px; display:flex; flex-wrap:wrap; gap:6px; padding-top:4px; padding-bottom:4px; }
+    .mat-task-chip { padding:5px 12px; border-radius:16px; font-size:12px; cursor:pointer; border:1.5px solid #E5E7EB; background:#fff; color:#374151; transition:all .2s; white-space:nowrap; }
+    .mat-task-chip:hover { border-color:#818CF8; background:#F5F3FF; }
+    .mat-task-chip.selected { border-color:#4F46E5; background:#EEF2FF; color:#4F46E5; font-weight:500; }
+    .var-row { display:flex; align-items:center; gap:10px; margin-bottom:12px; }
+    .var-row label { width:140px; font-size:13px; color:#374151; font-weight:500; flex-shrink:0; }
+    .var-row input, .var-row textarea { flex:1; padding:8px 12px; border:1px solid #D1D5DB; border-radius:8px; font-size:13px; outline:none; }
+    .var-row input:focus, .var-row textarea:focus { border-color:#4F46E5; }
+    .ai-toggle { display:flex; gap:12px; margin-bottom:20px; }
+    .ai-option { flex:1; border:2px solid #E5E7EB; border-radius:10px; padding:16px; cursor:pointer; transition:all .2s; }
+    .ai-option:hover { border-color:#818CF8; }
+    .ai-option.selected { border-color:#4F46E5; background:#EEF2FF; }
+    .ai-option h4 { font-size:14px; font-weight:600; margin-bottom:4px; }
+    .ai-option p { font-size:12px; color:#6B7280; }
+    .bottom-bar { display:flex; justify-content:space-between; margin-top:24px; }
+  </style>
+</head>
+<body>
+<div class="layout">
+  <div id="sidebar"></div>
+  <div class="main-wrap">
+    <div class="topbar">
+      <h1>新建教案</h1>
+      <div style="margin-left:auto;"><button class="btn btn-secondary" onclick="history.back()">← 取消</button></div>
+    </div>
+    <div class="content">
+      <div class="steps" id="steps">
+        <div class="step active" id="step-1">1. 选择模板</div>
+        <div class="step" id="step-2">2. 填写变量</div>
+        <div class="step" id="step-3">3. 关联教材</div>
+        <div class="step" id="step-4">4. 生成方式</div>
+        <div class="step" id="step-5">5. 确认创建</div>
+      </div>
+
+      <!-- Step 1: 选模板 -->
+      <div class="step-content active" id="sc-1">
+        <div class="card">
+          <div class="page-header" style="margin-bottom:16px;"><h2 style="font-size:16px;">选择教案模板</h2></div>
+          <div class="search-bar" style="margin-bottom:12px;">
+            <input type="text" id="tpl-search" placeholder="搜索模板..." oninput="searchTemplates()"/>
+          </div>
+          <div id="tpl-list" class="template-pick"><div class="spinner-wrap"><div class="spinner"></div></div></div>
+        </div>
+        <div class="bottom-bar">
+          <div></div>
+          <button class="btn btn-primary" onclick="gotoStep(2)" id="btn-next-1" disabled>下一步 →</button>
+        </div>
+      </div>
+
+      <!-- Step 2: 填变量 -->
+      <div class="step-content" id="sc-2">
+        <div class="card">
+          <h3 style="font-size:16px;margin-bottom:4px;">📝 填写模板变量</h3>
+          <p style="font-size:13px;color:#6B7280;margin-bottom:20px;">请填写以下模板变量，将自动替换到教案内容中</p>
+          <div class="form-group">
+            <label>教案标题 *</label>
+            <input type="text" id="plan-title" placeholder="请输入教案标题" />
+          </div>
+          <div id="var-fields"></div>
+        </div>
+        <div class="bottom-bar">
+          <button class="btn btn-secondary" onclick="gotoStep(1)">← 上一步</button>
+          <button class="btn btn-primary" onclick="gotoStep(3)">下一步 →</button>
+        </div>
+      </div>
+
+      <!-- Step 3: 关联教材（可选）-->
+      <div class="step-content" id="sc-3">
+        <div class="card">
+          <div class="page-header" style="margin-bottom:16px;">
+            <h2 style="font-size:16px;">关联教材（可选）</h2>
+            <button class="btn btn-secondary btn-sm" onclick="clearMaterialSelection()">不关联教材</button>
+          </div>
+          <div id="mat-selection-info" style="display:none;margin-bottom:12px;padding:10px 14px;background:#EEF2FF;border-radius:8px;font-size:13px;color:#4F46E5;">
+          </div>
+          <div id="mat-list" class="mat-course-list"><div class="spinner-wrap"><div class="spinner"></div></div></div>
+        </div>
+        <div class="bottom-bar">
+          <button class="btn btn-secondary" onclick="gotoStep(2)">← 上一步</button>
+          <button class="btn btn-primary" onclick="gotoStep(4)" id="btn-next-3">下一步 →</button>
+        </div>
+      </div>
+
+      <!-- Step 4: 生成方式 -->
+      <div class="step-content" id="sc-4">
+        <div class="card">
+          <h3 style="font-size:16px;margin-bottom:16px;">选择生成方式</h3>
+          <div class="ai-toggle">
+            <div class="ai-option selected" id="opt-template" onclick="selectGenMode(false)">
+              <h4>📝 模板填充</h4>
+              <p>直接将变量替换到模板中，快速生成，结果可预期</p>
+            </div>
+            <div class="ai-option" id="opt-ai" onclick="selectGenMode(true)">
+              <h4>✨ AI 智能生成</h4>
+              <p>使用 AI 大模型根据模板和变量智能生成教案内容（需配置 AI）</p>
+            </div>
+          </div>
+          <div id="ai-model-info" style="display:none;background:#EEF2FF;padding:12px;border-radius:8px;font-size:13px;color:#4F46E5;">
+            💡 AI 生成将消耗较多时间，请耐心等待（通常 10~30 秒）
+          </div>
+        </div>
+        <div class="bottom-bar">
+          <button class="btn btn-secondary" onclick="gotoStep(3)">← 上一步</button>
+          <button class="btn btn-primary" onclick="gotoStep(5)">下一步 →</button>
+        </div>
+      </div>
+
+      <!-- Step 5: 确认创建 -->
+      <div class="step-content" id="sc-5">
+        <div class="card" id="confirm-card">
+          <h3 style="font-size:16px;margin-bottom:20px;">确认创建信息</h3>
+          <div id="confirm-info"></div>
+        </div>
+        <div class="bottom-bar">
+          <button class="btn btn-secondary" onclick="gotoStep(4)">← 上一步</button>
+          <button class="btn btn-primary" onclick="doCreate()" id="btn-create" style="min-width:120px;">✨ 立即创建</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/app/js/api.js?v=2"></script>
+<script src="/app/js/utils.js"></script>
+<script>
+  if (!requireAuth()) {}
+
+  var state = {
+    currentStep: 1,
+    template: null,
+    materialIds: [],
+    materialTitles: [],
+    variables: {},
+    useAi: false
+  };
+
+  var allTemplates = [];
+  var allSiteConfigs = [];   // all site configs (courses)
+  var courseTreeCache = {};   // siteConfigId -> tree data
+  var expandedCourse = null;  // currently expanded course id
+
+  async function init() {
+    renderNav('lesson_plans');
+
+    // 从 URL 预填
+    var params = new URLSearchParams(location.search);
+    if (params.get('template_id')) {
+      var tid = params.get('template_id');
+      try {
+        var t = await API.getTemplate(tid);
+        state.template = t;
+        document.getElementById('btn-next-1').disabled = false;
+      } catch(e) {}
+    }
+    if (params.get('material_id')) {
+      state.materialIds = [parseInt(params.get('material_id'))];
+    }
+
+    await loadTemplates();
+    await loadCourses();
+
+    if (state.template) {
+      renderTemplateList();
+      renderVarFields();
+      if (params.get('material_id')) gotoStep(3);
+    }
+  }
+
+  async function loadTemplates() {
+    try {
+      var data = await API.getTemplates(1, '');
+      allTemplates = (data.items || data || []);
+      renderTemplateList();
+    } catch(e) {
+      document.getElementById('tpl-list').innerHTML = '<p style="color:#DC2626;padding:20px;">加载失败</p>';
+    }
+  }
+
+  async function loadCourses() {
+    try {
+      var data = await API.getSiteConfigs();
+      allSiteConfigs = (data.items || data || []);
+      renderCourseList();
+    } catch(e) {
+      document.getElementById('mat-list').innerHTML = '<p style="color:#DC2626;padding:20px;">加载教材列表失败</p>';
+    }
+  }
+
+  function searchTemplates() {
+    var q = document.getElementById('tpl-search').value.toLowerCase();
+    renderTemplateList(q);
+  }
+
+  function renderTemplateList(q) {
+    var list = q ? allTemplates.filter(function(t) { return (t.name||t.title||'').toLowerCase().indexOf(q) !== -1; }) : allTemplates;
+    var el = document.getElementById('tpl-list');
+    if (!list.length) { el.innerHTML = '<p style="color:#9CA3AF;padding:20px;">暂无匹配模板</p>'; return; }
+    el.innerHTML = list.map(function(t) {
+      var sel = state.template && state.template.id == t.id;
+      return '<div class="pick-item' + (sel ? ' selected' : '') + '" onclick="selectTemplate(' + JSON.stringify(t).replace(/"/g,'&quot;') + ')">'
+        + '<h4>' + escapeHtml(t.name || t.title) + '</h4>'
+        + '<p>' + escapeHtml((t.description || '').substring(0,60)) + '</p>'
+        + '</div>';
+    }).join('');
+  }
+
+  function renderCourseList() {
+    var el = document.getElementById('mat-list');
+    if (!allSiteConfigs.length) {
+      el.innerHTML = '<p style="color:#9CA3AF;padding:20px;">暂无教材，请先在管理后台配置爬虫并爬取教材</p>';
+      return;
+    }
+    el.innerHTML = allSiteConfigs.map(function(c) {
+      var isExpanded = expandedCourse === c.id;
+      return '<div class="mat-course-card' + (isExpanded ? ' expanded' : '') + '" id="mat-course-' + c.id + '">'
+        + '<div class="mat-course-header" onclick="toggleCourseTree(' + c.id + ')">'
+        + '  <div>'
+        + '    <h4>📚 ' + escapeHtml(c.name) + '</h4>'
+        + '    <span class="mat-meta">' + escapeHtml(c.base_url || '') + '</span>'
+        + '  </div>'
+        + '  <div class="mat-course-actions" onclick="event.stopPropagation()">'
+        + '    <button class="mat-btn-select' + (isCourseFullySelected(c.id) ? ' active' : '') + '" onclick="selectWholeCourse(' + c.id + ',\'' + escapeHtml(c.name).replace(/'/g, "\\'") + '\')" title="关联整个教材（全选/取消全选）">📖 关联整本</button>'
+        + '    <button class="mat-btn-expand" onclick="toggleCourseTree(' + c.id + ')">' + (isExpanded ? '▲ 收起' : '▼ 选择课时') + '</button>'
+        + '  </div>'
+        + '</div>'
+        + '<div class="mat-tree' + (isExpanded ? ' open' : '') + '" id="mat-tree-' + c.id + '"></div>'
+        + '</div>';
+    }).join('');
+  }
+
+  async function toggleCourseTree(siteConfigId) {
+    if (expandedCourse === siteConfigId) {
+      expandedCourse = null;
+      renderCourseList();
+      return;
+    }
+    expandedCourse = siteConfigId;
+    renderCourseList();
+    var treeEl = document.getElementById('mat-tree-' + siteConfigId);
+    if (!treeEl) return;
+
+    // Load tree data if not cached
+    if (!courseTreeCache[siteConfigId]) {
+      treeEl.innerHTML = '<div class="spinner-wrap" style="padding:20px;"><div class="spinner"></div></div>';
+      try {
+        var tree = await API.getCourseTree(siteConfigId);
+        courseTreeCache[siteConfigId] = tree;
+      } catch(e) {
+        treeEl.innerHTML = '<p style="color:#DC2626;padding:12px;font-size:13px;">加载课程结构失败：' + escapeHtml(e.message) + '</p>';
+        return;
+      }
+    }
+    renderCourseTree(siteConfigId);
+  }
+
+  function renderCourseTree(siteConfigId) {
+    var tree = courseTreeCache[siteConfigId];
+    var treeEl = document.getElementById('mat-tree-' + siteConfigId);
+    if (!tree || !treeEl) return;
+
+    var units = tree.units || [];
+    if (!units.length) {
+      treeEl.innerHTML = '<p style="color:#9CA3AF;padding:12px;font-size:13px;">该教材暂无课时数据</p>';
+      return;
+    }
+
+    var html = '';
+    units.forEach(function(unit) {
+      html += '<div class="mat-tree-unit">';
+      html += '<div class="mat-tree-unit-name">📂 ' + escapeHtml(unit.name) + '</div>';
+
+      // Tasks directly under unit
+      if (unit.tasks && unit.tasks.length) {
+        html += '<div class="mat-tree-tasks">';
+        unit.tasks.forEach(function(t) {
+          html += renderTaskChip(t, siteConfigId);
+        });
+        html += '</div>';
+      }
+
+      // Parts
+      (unit.parts || []).forEach(function(part) {
+        html += '<div class="mat-tree-part">';
+        html += '<div class="mat-tree-part-name">📄 ' + escapeHtml(part.name) + '</div>';
+
+        // Tasks directly under part
+        if (part.tasks && part.tasks.length) {
+          html += '<div class="mat-tree-tasks">';
+          part.tasks.forEach(function(t) {
+            html += renderTaskChip(t, siteConfigId);
+          });
+          html += '</div>';
+        }
+
+        // Sections
+        (part.sections || []).forEach(function(sec) {
+          html += '<div class="mat-tree-section">';
+          html += '<div class="mat-tree-section-name">◇ ' + escapeHtml(sec.name) + '</div>';
+          if (sec.tasks && sec.tasks.length) {
+            html += '<div class="mat-tree-tasks">';
+            sec.tasks.forEach(function(t) {
+              html += renderTaskChip(t, siteConfigId);
+            });
+            html += '</div>';
+          }
+          html += '</div>';
+        });
+
+        html += '</div>';
+      });
+
+      html += '</div>';
+    });
+
+    treeEl.innerHTML = html;
+  }
+
+  function renderTaskChip(task, siteConfigId) {
+    var sel = state.materialIds.indexOf(task.id) !== -1;
+    return '<span class="mat-task-chip' + (sel ? ' selected' : '') + '" '
+      + 'onclick="toggleTaskMaterial(' + task.id + ',' + siteConfigId + ',\'' + escapeHtml(task.title).replace(/'/g, "\\'") + '\')" '
+      + 'title="' + escapeHtml(task.title) + '">'
+      + (sel ? '✓ ' : '')
+      + escapeHtml(task.title)
+      + '</span>';
+  }
+
+  function getAllTaskIdsFromTree(tree) {
+    var ids = [];
+    (tree.units || []).forEach(function(unit) {
+      (unit.tasks || []).forEach(function(t) { ids.push(t.id); });
+      (unit.parts || []).forEach(function(part) {
+        (part.tasks || []).forEach(function(t) { ids.push(t.id); });
+        (part.sections || []).forEach(function(sec) {
+          (sec.tasks || []).forEach(function(t) { ids.push(t.id); });
+        });
+      });
+    });
+    return ids;
+  }
+
+  function isCourseFullySelected(siteConfigId) {
+    var tree = courseTreeCache[siteConfigId];
+    if (!tree) return false;
+    var allIds = getAllTaskIdsFromTree(tree);
+    if (!allIds.length) return false;
+    return allIds.every(function(id) { return state.materialIds.indexOf(id) !== -1; });
+  }
+
+  function selectTemplate(t) {
+    state.template = t;
+    document.getElementById('btn-next-1').disabled = false;
+    renderTemplateList();
+    renderVarFields();
+  }
+
+  function selectWholeCourse(siteConfigId, courseName) {
+    var tree = courseTreeCache[siteConfigId];
+    if (!tree) {
+      // Load tree first, then select all
+      API.getCourseTree(siteConfigId).then(function(t) {
+        courseTreeCache[siteConfigId] = t;
+        selectWholeCourse(siteConfigId, courseName);
+      });
+      return;
+    }
+    var allIds = getAllTaskIdsFromTree(tree);
+    if (!allIds.length) { showToast('该教材暂无课时', 'info'); return; }
+    // Toggle: if all selected, deselect all; otherwise select all
+    var allSelected = allIds.every(function(id) { return state.materialIds.indexOf(id) !== -1; });
+    if (allSelected) {
+      // Remove all task ids of this course
+      state.materialIds = state.materialIds.filter(function(id) { return allIds.indexOf(id) === -1; });
+      state.materialTitles = state.materialTitles.filter(function(t) { return t.courseId !== siteConfigId; });
+      showToast('已取消选择：' + courseName, 'info');
+    } else {
+      // Add missing ids
+      allIds.forEach(function(id) {
+        if (state.materialIds.indexOf(id) === -1) state.materialIds.push(id);
+      });
+      // Remove old titles from this course, add new batch title
+      state.materialTitles = state.materialTitles.filter(function(t) { return t.courseId !== siteConfigId; });
+      state.materialTitles.push({ courseId: siteConfigId, text: courseName + '（整本教材，' + allIds.length + '个课时）' });
+      showToast('已选择整本教材：' + courseName + '（' + allIds.length + '个课时）', 'success');
+    }
+    updateSelectionInfo();
+    // Re-render the full list first, then re-render the tree if expanded
+    renderCourseList();
+    if (expandedCourse === siteConfigId) renderCourseTree(siteConfigId);
+    document.getElementById('btn-next-3').disabled = false;
+  }
+
+  function toggleTaskMaterial(materialId, siteConfigId, taskTitle) {
+    var idx = state.materialIds.indexOf(materialId);
+    var cfg = allSiteConfigs.find(function(c) { return c.id === siteConfigId; });
+    var courseName = cfg ? cfg.name : '';
+    if (idx !== -1) {
+      // Deselect
+      state.materialIds.splice(idx, 1);
+      state.materialTitles = state.materialTitles.filter(function(t) { return t.id !== materialId; });
+      // Also remove batch title for this course if not all selected anymore
+      state.materialTitles = state.materialTitles.filter(function(t) { return t.courseId !== siteConfigId || t.id; });
+      showToast('已取消：' + taskTitle, 'info');
+    } else {
+      // Select
+      state.materialIds.push(materialId);
+      state.materialTitles.push({ id: materialId, courseId: siteConfigId, text: taskTitle + (courseName ? '（' + courseName + '）' : '') });
+      showToast('已选择：' + taskTitle, 'success');
+    }
+    updateSelectionInfo();
+    // Only re-render chips inside the tree, do NOT re-render the full course list
+    // to avoid collapsing the expanded tree
+    renderCourseTree(siteConfigId);
+    // Update the "关联整本" button active state without re-rendering the whole list
+    updateCourseButtonState(siteConfigId);
+    document.getElementById('btn-next-3').disabled = false;
+  }
+
+  function updateCourseButtonState(siteConfigId) {
+    // Find the "关联整本" button for this course and update its active state
+    var card = document.getElementById('mat-course-' + siteConfigId);
+    if (!card) return;
+    var btn = card.querySelector('.mat-btn-select');
+    if (!btn) return;
+    if (isCourseFullySelected(siteConfigId)) {
+      btn.classList.add('active');
+    } else {
+      btn.classList.remove('active');
+    }
+  }
+
+  function clearMaterialSelection() {
+    state.materialIds = [];
+    state.materialTitles = [];
+    showToast('已清除所有关联教材', 'info');
+    updateSelectionInfo();
+    // Re-render course list, then re-fill tree if one is expanded
+    renderCourseList();
+    if (expandedCourse) renderCourseTree(expandedCourse);
+    document.getElementById('btn-next-3').disabled = false;
+  }
+
+  function updateSelectionInfo() {
+    var infoEl = document.getElementById('mat-selection-info');
+    if (state.materialIds.length > 0) {
+      infoEl.style.display = 'block';
+      var summary = '✅ 已选择 <strong>' + state.materialIds.length + '</strong> 个课时';
+      if (state.materialTitles.length > 0 && state.materialTitles.length <= 5) {
+        var names = state.materialTitles.map(function(t) { return t.text; });
+        summary += '：' + names.map(function(n) { return escapeHtml(n); }).join('、');
+      }
+      summary += ' <span style="margin-left:8px;cursor:pointer;color:#DC2626;font-size:12px;" onclick="clearMaterialSelection()">✕ 全部清除</span>';
+      infoEl.innerHTML = summary;
+    } else {
+      infoEl.style.display = 'none';
+    }
+  }
+
+  function renderVarFields() {
+    var vars = (state.template && state.template.variables) || [];
+    var el = document.getElementById('var-fields');
+    if (!vars.length) { el.innerHTML = '<p style="color:#9CA3AF;font-size:13px;">该模板无需填写变量</p>'; return; }
+    el.innerHTML = vars.map(function(v) {
+      return '<div class="var-row"><label>{{' + escapeHtml(v) + '}}</label>'
+        + '<input type="text" placeholder="请输入 ' + escapeHtml(v) + '" oninput="state.variables[\'' + v + '\']=this.value" value="' + escapeHtml(state.variables[v] || '') + '" /></div>';
+    }).join('');
+  }
+
+  function selectGenMode(useAi) {
+    state.useAi = useAi;
+    document.getElementById('opt-template').classList.toggle('selected', !useAi);
+    document.getElementById('opt-ai').classList.toggle('selected', useAi);
+    document.getElementById('ai-model-info').style.display = useAi ? 'block' : 'none';
+  }
+
+  function gotoStep(n) {
+    if (n === 2 && !state.template) { showToast('请先选择模板', 'error'); return; }
+    if (n === 5) renderConfirm();
+    state.currentStep = n;
+    for (var i = 1; i <= 5; i++) {
+      document.getElementById('sc-' + i).classList.toggle('active', i === n);
+      var stepEl = document.getElementById('step-' + i);
+      stepEl.classList.remove('active','done');
+      if (i === n) stepEl.classList.add('active');
+      else if (i < n) stepEl.classList.add('done');
+    }
+  }
+
+  function renderConfirm() {
+    var vars = (state.template && state.template.variables) || [];
+    document.getElementById('confirm-info').innerHTML =
+      '<table style="width:100%;border-collapse:collapse;">'
+      + '<tr><td style="padding:10px 0;border-bottom:1px solid #F3F4F6;color:#6B7280;width:120px;">教案标题</td><td style="padding:10px 0;border-bottom:1px solid #F3F4F6;font-weight:600;">' + escapeHtml(document.getElementById('plan-title').value || '(未填)') + '</td></tr>'
+      + '<tr><td style="padding:10px 0;border-bottom:1px solid #F3F4F6;color:#6B7280;">使用模板</td><td style="padding:10px 0;border-bottom:1px solid #F3F4F6;">' + escapeHtml((state.template && (state.template.name || state.template.title)) || '-') + '</td></tr>'
+      + '<tr><td style="padding:10px 0;border-bottom:1px solid #F3F4F6;color:#6B7280;">关联教材</td><td style="padding:10px 0;border-bottom:1px solid #F3F4F6;">' + (state.materialIds.length ? state.materialIds.length + ' 个课时' : '不关联') + '</td></tr>'
+      + '<tr><td style="padding:10px 0;border-bottom:1px solid #F3F4F6;color:#6B7280;">生成方式</td><td style="padding:10px 0;border-bottom:1px solid #F3F4F6;">' + (state.useAi ? '✨ AI 智能生成' : '📝 模板填充') + '</td></tr>'
+      + (vars.length ? '<tr><td style="padding:10px 0;color:#6B7280;vertical-align:top;">变量</td><td style="padding:10px 0;">'
+        + vars.map(function(v) { return '<div style="font-size:13px;margin-bottom:4px;"><span style="color:#9CA3AF;">{{' + escapeHtml(v) + '}}</span> = <span style="font-weight:500;">' + escapeHtml(state.variables[v] || '(未填)') + '</span></div>'; }).join('')
+        + '</td></tr>' : '')
+      + '</table>';
+  }
+
+  async function doCreate() {
+    var title = document.getElementById('plan-title').value.trim();
+    if (!title) { showToast('请填写教案标题', 'error'); gotoStep(2); return; }
+    var btn = document.getElementById('btn-create');
+    btn.disabled = true;
+    btn.textContent = state.useAi ? 'AI 生成中...' : '创建中...';
+    try {
+      var payload = {
+        title: title,
+        template_id: state.template ? state.template.id : null,
+        material_ids: state.materialIds.length ? state.materialIds : null,
+        material_id: state.materialIds.length === 1 ? state.materialIds[0] : null,
+        variables: state.variables,
+        use_ai: state.useAi
+      };
+      var res = await API.createLessonPlan(payload);
+      showToast('教案创建成功！', 'success');
+      setTimeout(function() { window.location.href = '/app/lesson_plan_detail.html?id=' + res.id; }, 800);
+    } catch(e) {
+      showToast('创建失败：' + e.message, 'error');
+      btn.disabled = false;
+      btn.textContent = '✨ 立即创建';
+    }
+  }
+
+  init();
+</script>
+</body>
+</html>

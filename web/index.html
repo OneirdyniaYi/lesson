@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>登录 — 教案管理平台</title>
+  <link rel="stylesheet" href="/app/css/style.css">
+</head>
+<body>
+<div class="auth-page">
+  <div class="auth-box">
+    <div class="auth-logo">
+      <div class="logo-icon">📚</div>
+      <h1>教案管理平台</h1>
+      <p>智能教案生成与管理系统</p>
+    </div>
+
+    <div class="auth-tabs">
+      <div class="auth-tab active" onclick="switchTab('login')">登录</div>
+      <div class="auth-tab" onclick="switchTab('register')">注册</div>
+    </div>
+
+    <!-- 登录表单 -->
+    <div id="form-login" class="auth-form active">
+      <div class="form-group">
+        <label>用户名</label>
+        <input type="text" id="login-username" placeholder="请输入用户名" />
+      </div>
+      <div class="form-group">
+        <label>密码</label>
+        <input type="password" id="login-password" placeholder="请输入密码" />
+      </div>
+      <button class="btn btn-primary btn-full" onclick="doLogin()">登 录</button>
+    </div>
+
+    <!-- 注册表单 -->
+    <div id="form-register" class="auth-form">
+      <div class="form-group">
+        <label>用户名</label>
+        <input type="text" id="reg-username" placeholder="请输入用户名" />
+      </div>
+      <div class="form-group">
+        <label>邮箱</label>
+        <input type="email" id="reg-email" placeholder="请输入邮箱" />
+      </div>
+      <div class="form-group">
+        <label>密码</label>
+        <input type="password" id="reg-password" placeholder="请输入密码（至少6位）" />
+      </div>
+      <button class="btn btn-primary btn-full" onclick="doRegister()">注 册</button>
+    </div>
+  </div>
+</div>
+
+<script src="/app/js/api.js?v=3"></script>
+<script src="/app/js/utils.js?v=3"></script>
+<script>
+  // 已登录跳首页
+  if (getToken()) window.location.href = '/app/home.html';
+
+  function switchTab(tab) {
+    document.querySelectorAll('.auth-tab').forEach(function(el) { el.classList.remove('active'); });
+    document.querySelectorAll('.auth-form').forEach(function(el) { el.classList.remove('active'); });
+    event.target.classList.add('active');
+    document.getElementById('form-' + tab).classList.add('active');
+  }
+
+  async function doLogin() {
+    var u = document.getElementById('login-username').value.trim();
+    var p = document.getElementById('login-password').value;
+    if (!u || !p) { showToast('请填写用户名和密码', 'error'); return; }
+    try {
+      var res = await API.login(u, p);
+      if (!res) return;
+      setToken(res.access_token);
+      var user = await API.me();
+      localStorage.setItem('user_info', JSON.stringify(user));
+      showToast('登录成功', 'success');
+      window.location.href = '/app/home.html';
+    } catch(e) {
+      showToast('登录失败：' + e.message, 'error');
+    }
+  }
+
+  async function doRegister() {
+    var u = document.getElementById('reg-username').value.trim();
+    var e = document.getElementById('reg-email').value.trim();
+    var p = document.getElementById('reg-password').value;
+    if (!u || !e || !p) { showToast('请填写完整信息', 'error'); return; }
+    try {
+      await API.register(e, u, p);
+      showToast('注册成功，请登录', 'success');
+      switchTab('login');
+      document.querySelector('.auth-tab').classList.add('active');
+    } catch(e2) {
+      showToast('注册失败：' + e2.message, 'error');
+    }
+  }
+
+  // Enter 键提交
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') {
+      var active = document.querySelector('.auth-form.active');
+      if (active && active.id === 'form-login') doLogin();
+      else if (active && active.id === 'form-register') doRegister();
+    }
+  });
+</script>
+</body>
+</html>

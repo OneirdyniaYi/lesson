@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>我的教案 — 教案管理平台</title>
+  <link rel="stylesheet" href="/app/css/style.css">
+</head>
+<body>
+<div class="layout">
+  <div id="sidebar"></div>
+  <div class="main-wrap">
+    <div class="topbar">
+      <h1>我的教案</h1>
+      <div style="margin-left:auto;">
+        <button class="btn btn-primary" onclick="location.href='/app/lesson_plan_create.html'">✨ 新建教案</button>
+      </div>
+    </div>
+    <div class="content">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>教案名称</th><th>状态</th><th>AI生成</th><th>创建时间</th><th>操作</th></tr>
+          </thead>
+          <tbody id="tbody"><tr><td colspan="5" style="text-align:center;padding:40px;color:#9CA3AF;">加载中...</td></tr></tbody>
+        </table>
+      </div>
+      <div id="pagination-area"></div>
+    </div>
+  </div>
+</div>
+<script src="/app/js/api.js?v=2"></script>
+<script src="/app/js/utils.js"></script>
+<script>
+  if (!requireAuth()) {}
+
+  async function init() {
+    renderNav('lesson_plans');
+    await loadPlans(1);
+  }
+
+  async function loadPlans(page) {
+    var tbody = document.getElementById('tbody');
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:40px;"><div class="spinner" style="margin:auto;"></div></td></tr>';
+    try {
+      var data = await API.getLessonPlans(page);
+      var items = data.items || data || [];
+      var total = data.total || items.length;
+      var totalPages = Math.ceil(total / 20) || 1;
+
+      if (!items.length) {
+        tbody.innerHTML = '<tr><td colspan="5"><div class="empty-state"><div class="icon">📝</div><p>还没有教案，<a href="/app/lesson_plan_create.html" style="color:#4F46E5;">立即创建</a></p></div></td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = items.map(function(lp) {
+        return '<tr>'
+          + '<td><a href="/app/lesson_plan_detail.html?id=' + lp.id + '" style="color:#4F46E5;font-weight:500;">' + escapeHtml(lp.title) + '</a></td>'
+          + '<td><span class="badge badge-blue">' + escapeHtml(lp.status || 'draft') + '</span></td>'
+          + '<td>' + (lp.use_ai || lp.ai_generated ? '<span class="badge badge-green">AI</span>' : '<span class="badge badge-gray">模板</span>') + '</td>'
+          + '<td>' + formatDate(lp.created_at) + '</td>'
+          + '<td style="display:flex;gap:6px;">'
+          + '<a href="/app/lesson_plan_detail.html?id=' + lp.id + '" class="btn btn-secondary btn-sm">查看</a>'
+          + '<button class="btn btn-danger btn-sm" onclick="deletePlan(' + lp.id + ',this)">删除</button>'
+          + '</td>'
+          + '</tr>';
+      }).join('');
+
+      renderPagination(document.getElementById('pagination-area'), page, totalPages, loadPlans);
+    } catch(e) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#DC2626;padding:20px;">加载失败：' + escapeHtml(e.message) + '</td></tr>';
+    }
+  }
+
+  async function deletePlan(id, btn) {
+    if (!confirm('确认删除这个教案？')) return;
+    btn.disabled = true;
+    try {
+      await API.deleteLessonPlan(id);
+      showToast('删除成功', 'success');
+      await loadPlans(1);
+    } catch(e) {
+      showToast('删除失败：' + e.message, 'error');
+      btn.disabled = false;
+    }
+  }
+
+  init();
+</script>
+</body>
+</html>

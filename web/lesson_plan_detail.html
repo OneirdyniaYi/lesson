@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>教案详情 — 教案管理平台</title>
+  <link rel="stylesheet" href="/app/css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    .editor-area { display:none; }
+    .editor-area.active { display:block; }
+    .preview-area { }
+    .preview-area.hidden { display:none; }
+    #edit-content { width:100%; min-height:400px; padding:14px; border:1px solid #D1D5DB; border-radius:8px; font-family:monospace; font-size:13px; resize:vertical; outline:none; }
+    #edit-content:focus { border-color:#4F46E5; }
+    .export-btns { display:flex; gap:8px; }
+  </style>
+</head>
+<body>
+<div class="layout">
+  <div id="sidebar"></div>
+  <div class="main-wrap">
+    <div class="topbar">
+      <h1 id="page-title">教案详情</h1>
+      <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-secondary" onclick="history.back()">← 返回</button>
+        <button class="btn btn-secondary" id="btn-edit" onclick="toggleEdit()">✏️ 编辑</button>
+        <button class="btn btn-primary" id="btn-save" onclick="saveEdit()" style="display:none;">💾 保存</button>
+        <div class="export-btns">
+          <button class="btn btn-success btn-sm" onclick="exportPlan('html')">导出 HTML</button>
+          <button class="btn btn-success btn-sm" onclick="exportPlan('pdf')">导出 PDF</button>
+          <button class="btn btn-success btn-sm" onclick="exportPlan('docx')">导出 DOCX</button>
+        </div>
+      </div>
+    </div>
+    <div class="content" id="main-content">
+      <div class="spinner-wrap"><div class="spinner"></div></div>
+    </div>
+  </div>
+</div>
+<script src="/app/js/api.js?v=2"></script>
+<script src="/app/js/utils.js"></script>
+<script>
+  if (!requireAuth()) {}
+  var planId = new URLSearchParams(location.search).get('id');
+  var isEditing = false;
+  var currentPlan = null;
+
+  async function init() {
+    renderNav('lesson_plans');
+    if (!planId) { showToast('缺少教案ID', 'error'); return; }
+    await loadPlan();
+  }
+
+  async function loadPlan() {
+    try {
+      currentPlan = await API.getLessonPlan(planId);
+      document.getElementById('page-title').textContent = currentPlan.title;
+      renderDetail();
+    } catch(e) {
+      document.getElementById('main-content').innerHTML = '<div class="empty-state"><div class="icon">⚠️</div><p>' + escapeHtml(e.message) + '</p></div>';
+    }
+  }
+
+  function renderDetail() {
+    var p = currentPlan;
+    document.getElementById('main-content').innerHTML =
+      '<div style="display:flex;gap:20px;">'
+      // 主内容
+      + '<div style="flex:1;">'
+      + '<div class="card">'
+      + '<div class="preview-area" id="preview-area"><div class="markdown-body" id="md-body"></div></div>'
+      + '<div class="editor-area" id="editor-area"><textarea id="edit-content"></textarea></div>'
+      + '</div></div>'
+      // 侧边信息
+      + '<div style="width:240px;">'
+      + '<div class="card">'
+      + '<h4 style="font-size:14px;font-weight:600;margin-bottom:12px;">📋 教案信息</h4>'
+      + infoRow('状态', '<span class="badge badge-blue">' + escapeHtml(p.status || 'draft') + '</span>')
+      + infoRow('生成方式', p.use_ai || p.ai_generated ? '<span class="badge badge-green">AI生成</span>' : '<span class="badge badge-gray">模板填充</span>')
+      + infoRow('创建时间', formatDate(p.created_at))
+      + infoRow('更新时间', formatDate(p.updated_at))
+      + '</div>'
+      + '<div class="card" style="margin-top:12px;">'
+      + '<h4 style="font-size:14px;font-weight:600;margin-bottom:12px;">📤 导出教案</h4>'
+      + '<div style="display:flex;flex-direction:column;gap:8px;">'
+      + '<button class="btn btn-success btn-sm" onclick="exportPlan(\'html\')" style="justify-content:center;">📄 导出 HTML</button>'
+      + '<button class="btn btn-success btn-sm" onclick="exportPlan(\'pdf\')" style="justify-content:center;">📕 导出 PDF</button>'
+      + '<button class="btn btn-success btn-sm" onclick="exportPlan(\'docx\')" style="justify-content:center;">📘 导出 DOCX</button>'
+      + '</div></div>'
+      + '</div></div>';
+
+    document.getElementById('md-body').innerHTML = marked.parse(p.content || '（暂无内容）');
+    document.getElementById('edit-content').value = p.content || '';
+  }
+
+  function infoRow(label, value) {
+    return '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #F3F4F6;">'
+      + '<span style="font-size:12px;color:#6B7280;">' + label + '</span>'
+      + '<span style="font-size:13px;">' + value + '</span>'
+      + '</div>';
+  }
+
+  function toggleEdit() {
+    isEditing = !isEditing;
+    document.getElementById('preview-area').classList.toggle('hidden', isEditing);
+    document.getElementById('editor-area').classList.toggle('active', isEditing);
+    document.getElementById('btn-edit').style.display = isEditing ? 'none' : '';
+    document.getElementById('btn-save').style.display = isEditing ? '' : 'none';
+  }
+
+  async function saveEdit() {
+    var content = document.getElementById('edit-content').value;
+    var btn = document.getElementById('btn-save');
+    btn.disabled = true;
+    btn.textContent = '保存中...';
+    try {
+      currentPlan = await API.updateLessonPlan(planId, { title: currentPlan.title, content: content });
+      showToast('保存成功', 'success');
+      toggleEdit();
+      document.getElementById('md-body').innerHTML = marked.parse(content || '');
+    } catch(e) {
+      showToast('保存失败：' + e.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '💾 保存';
+    }
+  }
+
+  function exportPlan(format) {
+    showToast('正在导出 ' + format.toUpperCase() + '...', 'info');
+    API.exportLessonPlan(planId, format);
+  }
+
+  init();
+</script>
+</body>
+</html>

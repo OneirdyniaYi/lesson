@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>首页 — 教案管理平台</title>
+  <link rel="stylesheet" href="/app/css/style.css">
+</head>
+<body>
+<div class="layout">
+  <div id="sidebar"></div>
+  <div class="main-wrap">
+    <div class="topbar"><h1>首页</h1></div>
+    <div class="content">
+      <div class="stats-grid" id="stats-grid">
+        <div class="stat-card"><div class="stat-num" id="stat-materials">-</div><div class="stat-label">📚 教材总数</div></div>
+        <div class="stat-card"><div class="stat-num" id="stat-templates">-</div><div class="stat-label">📝 模板总数</div></div>
+        <div class="stat-card"><div class="stat-num" id="stat-plans">-</div><div class="stat-label">✏️ 我的教案</div></div>
+        <div class="stat-card"><div class="stat-num" id="stat-user">-</div><div class="stat-label">👤 当前角色</div></div>
+      </div>
+
+      <div class="page-header" style="margin-top:8px;">
+        <h2>快捷操作</h2>
+      </div>
+      <div class="card-grid" style="margin-bottom:28px;">
+        <div class="card-item" onclick="location.href='/app/lesson_plan_create.html'">
+          <div style="font-size:32px;margin-bottom:10px;">✨</div>
+          <div class="card-title">新建教案</div>
+          <div class="card-desc">选择模板，填写变量，一键生成教案</div>
+        </div>
+        <div class="card-item" onclick="location.href='/app/materials.html'">
+          <div style="font-size:32px;margin-bottom:10px;">📚</div>
+          <div class="card-title">浏览教材</div>
+          <div class="card-desc">查看所有教材内容，搜索感兴趣的主题</div>
+        </div>
+        <div class="card-item" onclick="location.href='/app/templates.html'">
+          <div style="font-size:32px;margin-bottom:10px;">📝</div>
+          <div class="card-title">模板库</div>
+          <div class="card-desc">浏览教案模板，了解各种教学结构</div>
+        </div>
+        <div class="card-item" onclick="location.href='/app/lesson_plans.html'">
+          <div style="font-size:32px;margin-bottom:10px;">📋</div>
+          <div class="card-title">我的教案</div>
+          <div class="card-desc">查看、编辑、导出已生成的教案</div>
+        </div>
+      </div>
+
+      <div class="page-header">
+        <h2>最近教案</h2>
+        <a href="/app/lesson_plans.html" class="btn btn-secondary btn-sm">查看全部</a>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>教案名称</th><th>状态</th><th>创建时间</th><th>操作</th></tr></thead>
+          <tbody id="recent-plans"><tr><td colspan="4" style="text-align:center;padding:30px;color:#9CA3AF;">加载中...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/app/js/api.js?v=2"></script>
+<script src="/app/js/utils.js"></script>
+<script>
+  if (!requireAuth()) {}
+
+  async function init() {
+    var user = getCurrentUser();
+    if (!user) {
+      user = await API.me();
+      localStorage.setItem('user_info', JSON.stringify(user));
+    }
+    renderNav('home');
+
+    document.getElementById('stat-user').textContent = user ? user.role : '-';
+
+    // 并行加载统计
+    try {
+      var [m, t, p] = await Promise.all([
+        API.getMaterials(1).catch(function(){return {total:0};}),
+        API.getTemplates(1).catch(function(){return {total:0};}),
+        API.getLessonPlans(1).catch(function(){return {total:0};})
+      ]);
+      document.getElementById('stat-materials').textContent = m.total || 0;
+      document.getElementById('stat-templates').textContent = t.total || 0;
+      document.getElementById('stat-plans').textContent = p.total || 0;
+
+      // 最近教案
+      var tbody = document.getElementById('recent-plans');
+      var items = (p.items || []).slice(0, 5);
+      if (!items.length) {
+        tbody.innerHTML = '<tr><td colspan="4" class="empty-state"><p>暂无教案，<a href="/app/lesson_plan_create.html" style="color:#4F46E5;">立即创建</a></p></td></tr>';
+      } else {
+        tbody.innerHTML = items.map(function(lp) {
+          return '<tr><td><a href="/app/lesson_plan_detail.html?id=' + lp.id + '" style="color:#4F46E5;font-weight:500;">' + escapeHtml(lp.title) + '</a></td>'
+            + '<td><span class="badge badge-blue">' + escapeHtml(lp.status || 'draft') + '</span></td>'
+            + '<td>' + formatDate(lp.created_at) + '</td>'
+            + '<td><a href="/app/lesson_plan_detail.html?id=' + lp.id + '" class="btn btn-secondary btn-sm">查看</a></td></tr>';
+        }).join('');
+      }
+    } catch(e) {
+      console.error(e);
+    }
+  }
+
+  init();
+</script>
+</body>
+</html>

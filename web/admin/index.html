@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>管理后台 — 教案管理平台</title>
+  <link rel="stylesheet" href="/app/css/style.css">
+  <style>
+    .admin-tabs { display:flex; gap:0; border-bottom:2px solid #E5E7EB; margin-bottom:24px; }
+    .admin-tab { padding:10px 20px; cursor:pointer; font-size:14px; color:#6B7280; border-bottom:2px solid transparent; margin-bottom:-2px; }
+    .admin-tab.active { color:#4F46E5; border-bottom-color:#4F46E5; font-weight:600; }
+    .tab-content { display:none; }
+    .tab-content.active { display:block; }
+  </style>
+</head>
+<body>
+<div class="layout">
+  <div id="sidebar"></div>
+  <div class="main-wrap">
+    <div class="topbar"><h1>⚙️ 管理后台</h1></div>
+    <div class="content">
+      <div class="admin-tabs">
+        <div class="admin-tab active" onclick="switchAdminTab('users', this)">👥 用户管理</div>
+        <div class="admin-tab" onclick="switchAdminTab('configs', this)">🌐 网站配置</div>
+        <div class="admin-tab" onclick="switchAdminTab('crawler', this)">🕷️ 爬虫任务</div>
+        <div class="admin-tab" onclick="switchAdminTab('materials_mgmt', this)">📚 教材管理</div>
+        <div class="admin-tab" onclick="switchAdminTab('templates_mgmt', this)">📝 模板管理</div>
+        <div class="admin-tab" onclick="switchAdminTab('plans_mgmt', this)">✏️ 教案管理</div>
+      </div>
+
+      <!-- 用户管理 -->
+      <div class="tab-content active" id="tab-users">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>ID</th><th>用户名</th><th>邮箱</th><th>角色</th><th>状态</th><th>注册时间</th></tr></thead>
+            <tbody id="users-tbody"><tr><td colspan="6" style="text-align:center;padding:30px;"><div class="spinner" style="margin:auto;"></div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 网站配置 -->
+      <div class="tab-content" id="tab-configs">
+        <div class="page-header">
+          <h2 style="font-size:16px;">爬取网站配置</h2>
+          <button class="btn btn-primary" onclick="openConfigModal(null)">+ 添加配置</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>名称</th><th>目标URL</th><th>登录</th><th>状态</th><th>创建时间</th><th>操作</th></tr></thead>
+            <tbody id="configs-tbody"><tr><td colspan="6" style="text-align:center;padding:30px;"><div class="spinner" style="margin:auto;"></div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 教材管理 -->
+      <div class="tab-content" id="tab-materials_mgmt">
+        <div class="page-header">
+          <h2 style="font-size:16px;">教材管理</h2>
+          <button class="btn btn-danger" onclick="deleteAllMaterialsAction()" style="margin-left:auto;">🗑️ 删除全部</button>
+        </div>
+        <div class="search-bar" style="margin-bottom:16px;">
+          <input type="text" id="materials-search" placeholder="搜索教材标题/章节..." onkeydown="if(event.key==='Enter')loadMaterialsMgmt()" />
+          <button class="btn btn-primary" onclick="loadMaterialsMgmt()">🔍 搜索</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>ID</th><th>标题</th><th>章节</th><th>小节</th><th>学科</th><th>创建时间</th><th>操作</th></tr></thead>
+            <tbody id="materials-mgmt-tbody"><tr><td colspan="7" style="text-align:center;padding:30px;"><div class="spinner" style="margin:auto;"></div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 模板管理 -->
+      <div class="tab-content" id="tab-templates_mgmt">
+        <div class="page-header">
+          <h2 style="font-size:16px;">模板管理</h2>
+          <button class="btn btn-danger" onclick="deleteAllTemplatesAction()" style="margin-left:auto;">🗑️ 删除全部</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>ID</th><th>名称</th><th>描述</th><th>公开</th><th>创建者</th><th>创建时间</th><th>操作</th></tr></thead>
+            <tbody id="templates-mgmt-tbody"><tr><td colspan="7" style="text-align:center;padding:30px;"><div class="spinner" style="margin:auto;"></div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 教案管理 -->
+      <div class="tab-content" id="tab-plans_mgmt">
+        <div class="page-header">
+          <h2 style="font-size:16px;">教案管理</h2>
+        </div>
+        <div class="search-bar" style="margin-bottom:16px;">
+          <input type="text" id="plans-search" placeholder="搜索教案标题..." onkeydown="if(event.key==='Enter')loadPlansMgmt()" />
+          <button class="btn btn-primary" onclick="loadPlansMgmt()">🔍 搜索</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>ID</th><th>标题</th><th>用户ID</th><th>模板ID</th><th>AI生成</th><th>创建时间</th><th>操作</th></tr></thead>
+            <tbody id="plans-mgmt-tbody"><tr><td colspan="7" style="text-align:center;padding:30px;"><div class="spinner" style="margin:auto;"></div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 爬虫任务 -->
+      <div class="tab-content" id="tab-crawler">
+        <div class="page-header">
+          <h2 style="font-size:16px;">爬虫任务记录</h2>
+          <button class="btn btn-primary" onclick="showStartCrawler()">🕷️ 启动爬虫</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>任务ID</th><th>状态</th><th>已爬页数</th><th>已保存</th><th>开始时间</th><th>完成时间</th><th>错误</th></tr></thead>
+            <tbody id="crawler-tbody"><tr><td colspan="7" style="text-align:center;padding:30px;"><div class="spinner" style="margin:auto;"></div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 添加/编辑网站配置 Modal -->
+<div class="modal-overlay" id="modal-config">
+  <div class="modal" style="width:580px;">
+    <div class="modal-header">
+      <h3 id="modal-config-title">添加爬取配置</h3>
+      <button class="modal-close" onclick="closeModal('modal-config')">✕</button>
+    </div>
+
+    <input type="hidden" id="cfg-id" value="" />
+
+    <div class="form-group">
+      <label>配置名称 *</label>
+      <input type="text" id="cfg-name" placeholder="如：Pointhouse课程221" />
+    </div>
+    <div class="form-group">
+      <label>目标URL *</label>
+      <input type="text" id="cfg-url" placeholder="https://www.pointhouse.cn/courses/221" />
+    </div>
+    <div class="form-group">
+      <label>描述</label>
+      <input type="text" id="cfg-desc" placeholder="可选，备注说明" />
+    </div>
+
+    <div style="background:#F9FAFB;border-radius:8px;padding:14px;margin-bottom:16px;">
+      <div style="font-size:13px;font-weight:600;color:#374151;margin-bottom:12px;">🔐 登录配置（需要登录时填写）</div>
+      <div class="form-group" style="margin-bottom:10px;">
+        <label style="font-size:12px;">登录页URL</label>
+        <input type="text" id="cfg-login-url" placeholder="https://www.pointhouse.cn/login（留空则自动检测）" />
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div class="form-group" style="margin-bottom:10px;">
+          <label style="font-size:12px;">账号</label>
+          <input type="text" id="cfg-login-user" placeholder="手机号或用户名" />
+        </div>
+        <div class="form-group" style="margin-bottom:10px;">
+          <label style="font-size:12px;">密码</label>
+          <input type="password" id="cfg-login-pass" placeholder="密码" />
+        </div>
+        <div class="form-group" style="margin-bottom:10px;">
+          <label style="font-size:12px;">账号输入框 CSS（可选）</label>
+          <input type="text" id="cfg-login-ufield" placeholder="input[name=phone]" />
+        </div>
+        <div class="form-group" style="margin-bottom:10px;">
+          <label style="font-size:12px;">提交按钮 CSS（可选）</label>
+          <input type="text" id="cfg-login-submit" placeholder="button[type=submit]" />
+        </div>
+      </div>
+    </div>
+
+    <div style="background:#F9FAFB;border-radius:8px;padding:14px;margin-bottom:16px;">
+      <div style="font-size:13px;font-weight:600;color:#374151;margin-bottom:12px;">🎯 CSS选择器（可选，留空则自动提取）</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div class="form-group" style="margin-bottom:8px;">
+          <label style="font-size:12px;">标题</label>
+          <input type="text" id="cfg-sel-title" placeholder="h1.title" />
+        </div>
+        <div class="form-group" style="margin-bottom:8px;">
+          <label style="font-size:12px;">正文内容</label>
+          <input type="text" id="cfg-sel-content" placeholder="div.content-body" />
+        </div>
+        <div class="form-group" style="margin-bottom:8px;">
+          <label style="font-size:12px;">下一页</label>
+          <input type="text" id="cfg-sel-next" placeholder="a.next-page" />
+        </div>
+        <div class="form-group" style="margin-bottom:8px;">
+          <label style="font-size:12px;">章节</label>
+          <input type="text" id="cfg-sel-chapter" placeholder=".chapter-title" />
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px;">
+      <input type="checkbox" id="cfg-active" checked style="width:16px;height:16px;" />
+      <label for="cfg-active" style="font-size:13px;cursor:pointer;">启用此配置</label>
+    </div>
+
+    <div style="display:flex;justify-content:flex-end;gap:10px;">
+      <button class="btn btn-secondary" onclick="closeModal('modal-config')">取消</button>
+      <button class="btn btn-primary" onclick="doSaveConfig()">💾 保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 启动爬虫 Modal -->
+<div class="modal-overlay" id="modal-crawler">
+  <div class="modal" style="width:500px;">
+    <div class="modal-header">
+      <h3>🕷️ 启动爬虫</h3>
+      <button class="modal-close" onclick="closeModal('modal-crawler')">✕</button>
+    </div>
+    <div class="form-group">
+      <label>选择网站配置 *</label>
+      <select id="crawler-config-select" onchange="onCrawlerConfigChange()"><option value="">-- 请选择 --</option></select>
+    </div>
+
+    <div style="background:#F9FAFB;border-radius:8px;padding:14px;margin-bottom:4px;">
+      <div style="font-size:13px;font-weight:600;color:#374151;margin-bottom:4px;">🔐 登录账号</div>
+      <div style="font-size:12px;color:#6B7280;margin-bottom:10px;">已从配置中自动填入，可临时修改（不保存到配置）</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div class="form-group" style="margin-bottom:0;">
+          <label style="font-size:12px;">账号（手机号/用户名）</label>
+          <input type="text" id="run-login-user" placeholder="留空则使用配置中的账号" />
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label style="font-size:12px;">密码</label>
+          <input type="password" id="run-login-pass" placeholder="留空则使用配置中的密码" />
+        </div>
+      </div>
+    </div>
+    <div style="font-size:11px;color:#9CA3AF;margin-bottom:16px;padding:0 2px;">
+      ⚠️ 此处填写的账号密码仅用于本次爬取，不会保存到配置。如需永久保存请在「编辑配置」中修改。
+    </div>
+
+    <div style="display:flex;justify-content:flex-end;gap:10px;">
+      <button class="btn btn-secondary" onclick="closeModal('modal-crawler')">取消</button>
+      <button class="btn btn-primary" onclick="doStartCrawler()">🕷️ 启动爬取</button>
+    </div>
+  </div>
+</div>
+
+<script src="/app/js/api.js?v=3"></script>
+<script src="/app/js/utils.js?v=3"></script>
+<script>
+  if (!requireAdmin()) {}
+
+  var configs = [];
+  var _crawlerPollTimer = null;  // 爬虫状态轮询定时器
+
+  async function init() {
+    renderNav('admin');
+    await loadUsers();
+  }
+
+  function switchAdminTab(tab, el) {
+    document.querySelectorAll('.admin-tab').forEach(function(t) { t.classList.remove('active'); });
+    document.querySelectorAll('.tab-content').forEach(function(t) { t.classList.remove('active'); });
+    el.classList.add('active');
+    document.getElementById('tab-' + tab).classList.add('active');
+    // 切离爬虫 tab 时停止轮询
+    if (tab !== 'crawler') stopCrawlerPoll();
+
+    if (tab === 'users') loadUsers();
+    else if (tab === 'configs') loadConfigs();
+    else if (tab === 'crawler') loadCrawlerJobs();
+    else if (tab === 'materials_mgmt') loadMaterialsMgmt();
+    else if (tab === 'templates_mgmt') loadTemplatesMgmt();
+    else if (tab === 'plans_mgmt') loadPlansMgmt();
+  }
+
+  // ── 用户管理 ──
+  async function loadUsers() {
+    var tbody = document.getElementById('users-tbody');
+    try {
+      var data = await API.getUsers(1);
+      var items = data.items || data || [];
+      if (!items.length) { tbody.innerHTML = '<tr><td colspan="6"><div class="empty-state"><p>暂无用户</p></div></td></tr>'; return; }
+      tbody.innerHTML = items.map(function(u) {
+        return '<tr>'
+          + '<td>' + u.id + '</td>'
+          + '<td style="font-weight:500;">' + escapeHtml(u.username) + '</td>'
+          + '<td>' + escapeHtml(u.email) + '</td>'
+          + '<td><span class="badge ' + (u.role==='admin'?'badge-blue':'badge-gray') + '">' + escapeHtml(u.role) + '</span></td>'
+          + '<td><span class="badge ' + (u.is_active?'badge-green':'badge-red') + '">' + (u.is_active?'正常':'禁用') + '</span></td>'
+          + '<td>' + formatDate(u.created_at) + '</td>'
+          + '</tr>';
+      }).join('');
+    } catch(e) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#DC2626;padding:20px;">加载失败：' + escapeHtml(e.message) + '</td></tr>';
+    }
+  }
+
+  // ── 网站配置 ──
+  async function loadConfigs() {
+    var tbody = document.getElementById('configs-tbody');
+    try {
+      var data = await API.getSiteConfigs();
+      configs = data.items || data || [];
+      if (!configs.length) {
+        tbody.innerHTML = '<tr><td colspan="6"><div class="empty-state"><p>暂无配置，点击"添加配置"开始</p></div></td></tr>';
+        return;
+      }
+      tbody.innerHTML = configs.map(function(c) {
+        var loginCfg = (c.selectors && c.selectors._login) || {};
+        var hasLogin = !!(loginCfg.username);
+        var url = c.base_url || c.target_url || '-';
+        return '<tr>'
+          + '<td style="font-weight:500;">' + escapeHtml(c.name) + '</td>'
+          + '<td style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="' + escapeHtml(url) + '">'
+          +   '<a href="' + escapeHtml(url) + '" target="_blank" style="color:#4F46E5;">' + escapeHtml(url) + '</a></td>'
+          + '<td>' + (hasLogin ? '<span class="badge badge-blue">已配置</span>' : '<span class="badge badge-gray">无</span>') + '</td>'
+          + '<td><span class="badge ' + (c.is_active?'badge-green':'badge-gray') + '">' + (c.is_active?'启用':'停用') + '</span></td>'
+          + '<td>' + formatDate(c.created_at) + '</td>'
+          + '<td style="display:flex;gap:6px;">'
+          +   '<button class="btn btn-secondary btn-sm" onclick="openConfigModal(' + c.id + ')">✏️ 编辑</button>'
+          +   '<button class="btn btn-primary btn-sm" onclick="startCrawlerFor(' + c.id + ')">▶ 爬取</button>'
+          +   '<button class="btn btn-danger btn-sm" onclick="deleteConfig(' + c.id + ')">删除</button>'
+          + '</td>'
+          + '</tr>';
+      }).join('');
+    } catch(e) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#DC2626;padding:20px;">加载失败：' + escapeHtml(e.message) + '</td></tr>';
+    }
+  }
+
+  // ── 打开配置弹窗（新增 or 编辑）──
+  function openConfigModal(configId) {
+    // 清空表单
+    document.getElementById('cfg-id').value = '';
+    document.getElementById('cfg-name').value = '';
+    document.getElementById('cfg-url').value = '';
+    document.getElementById('cfg-desc').value = '';
+    document.getElementById('cfg-login-url').value = '';
+    document.getElementById('cfg-login-user').value = '';
+    document.getElementById('cfg-login-pass').value = '';
+    document.getElementById('cfg-login-ufield').value = '';
+    document.getElementById('cfg-login-submit').value = '';
+    document.getElementById('cfg-sel-title').value = '';
+    document.getElementById('cfg-sel-content').value = '';
+    document.getElementById('cfg-sel-next').value = '';
+    document.getElementById('cfg-sel-chapter').value = '';
+    document.getElementById('cfg-active').checked = true;
+
+    if (configId === null) {
+      document.getElementById('modal-config-title').textContent = '添加爬取配置';
+      document.getElementById('modal-config').classList.add('open');
+      return;
+    }
+
+    // 编辑：找到已有配置填入
+    var c = configs.find(function(x) { return x.id === configId; });
+    if (!c) { showToast('未找到配置', 'error'); return; }
+
+    document.getElementById('modal-config-title').textContent = '编辑配置：' + c.name;
+    document.getElementById('cfg-id').value = c.id;
+    document.getElementById('cfg-name').value = c.name || '';
+    document.getElementById('cfg-url').value = c.base_url || c.target_url || '';
+    document.getElementById('cfg-desc').value = c.description || '';
+    document.getElementById('cfg-active').checked = !!c.is_active;
+
+    var login = (c.selectors && c.selectors._login) || {};
+    document.getElementById('cfg-login-url').value = login.url || '';
+    document.getElementById('cfg-login-user').value = login.username || '';
+    document.getElementById('cfg-login-pass').value = login.password || '';
+    document.getElementById('cfg-login-ufield').value = login.username_field || '';
+    document.getElementById('cfg-login-submit').value = login.submit || '';
+
+    var sel = c.selectors || {};
+    document.getElementById('cfg-sel-title').value = sel.title || '';
+    document.getElementById('cfg-sel-content').value = sel.content || '';
+    document.getElementById('cfg-sel-next').value = sel.next_page || '';
+    document.getElementById('cfg-sel-chapter').value = sel.chapter || '';
+
+    document.getElementById('modal-config').classList.add('open');
+  }
+
+  // ── 保存配置（新增 or 更新）──
+  async function doSaveConfig() {
+    var name = document.getElementById('cfg-name').value.trim();
+    var url = document.getElementById('cfg-url').value.trim();
+    if (!name || !url) { showToast('名称和URL不能为空', 'error'); return; }
+
+    var loginUser = document.getElementById('cfg-login-user').value.trim();
+    var loginPass = document.getElementById('cfg-login-pass').value.trim();
+    var loginCfg = null;
+    if (loginUser && loginPass) {
+      loginCfg = {
+        url: document.getElementById('cfg-login-url').value.trim() || null,
+        username: loginUser,
+        password: loginPass,
+        username_field: document.getElementById('cfg-login-ufield').value.trim() || null,
+        submit: document.getElementById('cfg-login-submit').value.trim() || null,
+        wait_after: 4
+      };
+      // 清掉 null 字段
+      Object.keys(loginCfg).forEach(function(k) { if (!loginCfg[k]) delete loginCfg[k]; });
+    }
+
+    var selectors = {};
+    // Auto-detect pointhouse.cn and set _platform accordingly
+    if (url.indexOf('pointhouse.cn') !== -1) {
+      selectors._platform = 'pointhouse';
+      selectors._api_base = 'https://www.pointhouse.cn';
+    }
+    if (document.getElementById('cfg-sel-title').value.trim()) selectors.title = document.getElementById('cfg-sel-title').value.trim();
+    if (document.getElementById('cfg-sel-content').value.trim()) selectors.content = document.getElementById('cfg-sel-content').value.trim();
+    if (document.getElementById('cfg-sel-next').value.trim()) selectors.next_page = document.getElementById('cfg-sel-next').value.trim();
+    if (document.getElementById('cfg-sel-chapter').value.trim()) selectors.chapter = document.getElementById('cfg-sel-chapter').value.trim();
+    if (loginCfg) selectors._login = loginCfg;
+
+    var payload = {
+      name: name,
+      base_url: url,
+      description: document.getElementById('cfg-desc').value.trim() || null,
+      selectors: selectors,
+      is_active: document.getElementById('cfg-active').checked
+    };
+
+    var configId = document.getElementById('cfg-id').value;
+    try {
+      if (configId) {
+        await apiFetch('/site-configs/' + configId, { method: 'PUT', json: payload });
+        showToast('配置已更新', 'success');
+      } else {
+        await API.createSiteConfig(payload);
+        showToast('配置已添加', 'success');
+      }
+      closeModal('modal-config');
+      await loadConfigs();
+    } catch(e) {
+      showToast('保存失败：' + e.message, 'error');
+    }
+  }
+
+  async function deleteConfig(id) {
+    if (!confirm('确认删除此配置？相关爬取数据不会删除。')) return;
+    try {
+      await apiFetch('/site-configs/' + id, { method: 'DELETE' });
+      showToast('已删除', 'success');
+      await loadConfigs();
+    } catch(e) {
+      showToast('删除失败：' + e.message, 'error');
+    }
+  }
+
+  // ── 爬虫任务（带自动轮询）──
+  function stopCrawlerPoll() {
+    if (_crawlerPollTimer) { clearTimeout(_crawlerPollTimer); _crawlerPollTimer = null; }
+  }
+
+  async function loadCrawlerJobs() {
+    stopCrawlerPoll();
+    var tbody = document.getElementById('crawler-tbody');
+    var hasRunning = false;
+    try {
+      var data = await API.getCrawlerJobs();
+      var items = data || [];
+      if (!items.length) {
+        tbody.innerHTML = '<tr><td colspan="7"><div class="empty-state"><p>暂无爬虫任务记录</p></div></td></tr>';
+        return;
+      }
+      tbody.innerHTML = items.map(function(j) {
+        var statusBadge = {pending:'badge-gray', running:'badge-blue', completed:'badge-green', failed:'badge-red'}[j.status] || 'badge-gray';
+        if (j.status === 'running' || j.status === 'pending') hasRunning = true;
+        return '<tr>'
+          + '<td style="font-family:monospace;font-size:12px;">' + escapeHtml((j.job_id||'').substring(0,8)) + '</td>'
+          + '<td><span class="badge ' + statusBadge + '">' + escapeHtml(j.status) + '</span></td>'
+          + '<td>' + (j.crawled_pages != null ? j.crawled_pages : '-') + '</td>'
+          + '<td>' + (j.saved_materials != null ? j.saved_materials : '-') + '</td>'
+          + '<td>' + formatDate(j.created_at) + '</td>'
+          + '<td>' + formatDate(j.completed_at) + '</td>'
+          + '<td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;color:#DC2626;font-size:12px;">' + escapeHtml(j.error || '') + '</td>'
+          + '</tr>';
+      }).join('');
+    } catch(e) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#DC2626;padding:20px;">加载失败：' + escapeHtml(e.message) + '</td></tr>';
+    }
+    // 如果有正在运行或等待的任务，3秒后自动刷新
+    if (hasRunning) {
+      _crawlerPollTimer = setTimeout(loadCrawlerJobs, 3000);
+    }
+  }
+
+  async function showStartCrawler() {
+    // 每次打开弹窗都重新拉取最新配置，避免 configs 为空或过期
+    try {
+      var data = await API.getSiteConfigs();
+      configs = data.items || data || [];
+    } catch(e) { /* 用缓存 */ }
+
+    var sel = document.getElementById('crawler-config-select');
+    sel.innerHTML = '<option value="">-- 请选择 --</option>' + configs.map(function(c) {
+      return '<option value="' + c.id + '">' + escapeHtml(c.name) + '</option>';
+    }).join('');
+    document.getElementById('run-login-user').value = '';
+    document.getElementById('run-login-pass').value = '';
+    document.getElementById('modal-crawler').classList.add('open');
+  }
+
+  function onCrawlerConfigChange() {
+    var configId = parseInt(document.getElementById('crawler-config-select').value);
+    var c = configs.find(function(x) { return x.id === configId; });
+    if (!c) return;
+    var login = (c.selectors && c.selectors._login) || {};
+    document.getElementById('run-login-user').value = login.username || '';
+    document.getElementById('run-login-pass').value = login.password || '';
+  }
+
+  async function startCrawlerFor(configId) {
+    // 确保 configs 已加载
+    if (!configs.length) {
+      try {
+        var data = await API.getSiteConfigs();
+        configs = data.items || data || [];
+      } catch(e) {}
+    }
+    var sel = document.getElementById('crawler-config-select');
+    sel.innerHTML = '<option value="">-- 请选择 --</option>' + configs.map(function(c) {
+      return '<option value="' + c.id + '"' + (c.id === configId ? ' selected' : '') + '>' + escapeHtml(c.name) + '</option>';
+    }).join('');
+    onCrawlerConfigChange();
+    document.getElementById('modal-crawler').classList.add('open');
+  }
+
+  async function doStartCrawler() {
+    var configId = document.getElementById('crawler-config-select').value;
+    if (!configId) { showToast('请选择配置', 'error'); return; }
+
+    var overrideUser = document.getElementById('run-login-user').value.trim();
+    var overridePass = document.getElementById('run-login-pass').value.trim();
+
+    // 如果有临时覆盖的账号密码，先更新配置的 selectors._login
+    if (overrideUser && overridePass) {
+      var c = configs.find(function(x) { return x.id === parseInt(configId); });
+      if (c) {
+        var newSelectors = JSON.parse(JSON.stringify(c.selectors || {}));
+        // Auto-detect pointhouse.cn and ensure _platform is set
+        if ((c.base_url || '').indexOf('pointhouse.cn') !== -1) {
+          newSelectors._platform = 'pointhouse';
+          if (!newSelectors._api_base) newSelectors._api_base = 'https://www.pointhouse.cn';
+        }
+        newSelectors._login = newSelectors._login || {};
+        newSelectors._login.username = overrideUser;
+        newSelectors._login.password = overridePass;
+        try {
+          await apiFetch('/site-configs/' + configId, {
+            method: 'PUT',
+            json: { name: c.name, base_url: c.base_url, selectors: newSelectors, is_active: c.is_active }
+          });
+          // 本地同步
+          c.selectors = newSelectors;
+        } catch(e) {
+          showToast('更新账号失败：' + e.message, 'error');
+          return;
+        }
+      }
+    }
+
+    try {
+      await API.startCrawler(parseInt(configId));
+      showToast('爬虫已启动！可在「爬虫任务」标签查看进度', 'success');
+      closeModal('modal-crawler');
+      switchAdminTab('crawler', document.querySelectorAll('.admin-tab')[2]);
+    } catch(e) { showToast('启动失败：' + e.message, 'error'); }
+  }
+
+  function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+  // ── 教材管理 ──
+  async function loadMaterialsMgmt() {
+    var tbody = document.getElementById('materials-mgmt-tbody');
+    var search = (document.getElementById('materials-search') || {}).value || '';
+    try {
+      var items = await API.getMaterials(1, search.trim() || undefined);
+      if (!items || !items.length) {
+        tbody.innerHTML = '<tr><td colspan="7"><div class="empty-state"><p>暂无教材数据</p></div></td></tr>';
+        return;
+      }
+      tbody.innerHTML = items.map(function(m) {
+        return '<tr>'
+          + '<td>' + m.id + '</td>'
+          + '<td style="font-weight:500;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="' + escapeHtml(m.title) + '">' + escapeHtml(m.title) + '</td>'
+          + '<td>' + escapeHtml(m.chapter || '-') + '</td>'
+          + '<td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="' + escapeHtml(m.section || '') + '">' + escapeHtml(m.section || '-') + '</td>'
+          + '<td>' + escapeHtml(m.subject || '-') + '</td>'
+          + '<td>' + formatDate(m.created_at) + '</td>'
+          + '<td><button class="btn btn-danger btn-sm" onclick="deleteMaterialItem(' + m.id + ')">删除</button></td>'
+          + '</tr>';
+      }).join('');
+    } catch(e) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#DC2626;padding:20px;">加载失败：' + escapeHtml(e.message) + '</td></tr>';
+    }
+  }
+
+  async function deleteMaterialItem(id) {
+    if (!confirm('确认删除此教材（ID: ' + id + '）？删除后不可恢复。')) return;
+    try {
+      await API.deleteMaterial(id);
+      showToast('教材已删除', 'success');
+      await loadMaterialsMgmt();
+    } catch(e) {
+      showToast('删除失败：' + e.message, 'error');
+    }
+  }
+
+  async function deleteAllMaterialsAction() {
+    if (!confirm('⚠️ 确认删除全部教材？此操作不可恢复！')) return;
+    if (!confirm('再次确认：这将删除所有教材数据，确定继续？')) return;
+    try {
+      await API.deleteAllMaterials();
+      showToast('全部教材已删除', 'success');
+      await loadMaterialsMgmt();
+    } catch(e) {
+      showToast('删除全部失败：' + e.message, 'error');
+    }
+  }
+
+  // ── 模板管理 ──
+  async function loadTemplatesMgmt() {
+    var tbody = document.getElementById('templates-mgmt-tbody');
+    try {
+      var items = await API.getTemplates(1);
+      if (!items || !items.length) {
+        tbody.innerHTML = '<tr><td colspan="7"><div class="empty-state"><p>暂无模板数据</p></div></td></tr>';
+        return;
+      }
+      tbody.innerHTML = items.map(function(t) {
+        return '<tr>'
+          + '<td>' + t.id + '</td>'
+          + '<td style="font-weight:500;">' + escapeHtml(t.name) + '</td>'
+          + '<td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="' + escapeHtml(t.description || '') + '">' + escapeHtml(t.description || '-') + '</td>'
+          + '<td>' + (t.is_public ? '<span class="badge badge-green">公开</span>' : '<span class="badge badge-gray">私有</span>') + '</td>'
+          + '<td>' + (t.created_by || '-') + '</td>'
+          + '<td>' + formatDate(t.created_at) + '</td>'
+          + '<td><button class="btn btn-danger btn-sm" onclick="deleteTemplateItem(' + t.id + ')">删除</button></td>'
+          + '</tr>';
+      }).join('');
+    } catch(e) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#DC2626;padding:20px;">加载失败：' + escapeHtml(e.message) + '</td></tr>';
+    }
+  }
+
+  async function deleteTemplateItem(id) {
+    if (!confirm('确认删除此模板（ID: ' + id + '）？删除后不可恢复。')) return;
+    try {
+      await API.deleteTemplate(id);
+      showToast('模板已删除', 'success');
+      await loadTemplatesMgmt();
+    } catch(e) {
+      showToast('删除失败：' + e.message, 'error');
+    }
+  }
+
+  async function deleteAllTemplatesAction() {
+    if (!confirm('⚠️ 确认删除全部模板？此操作不可恢复！')) return;
+    if (!confirm('再次确认：这将删除所有模板数据，确定继续？')) return;
+    try {
+      await API.deleteAllTemplates();
+      showToast('全部模板已删除', 'success');
+      await loadTemplatesMgmt();
+    } catch(e) {
+      showToast('删除全部失败：' + e.message, 'error');
+    }
+  }
+
+  // ── 教案管理 ──
+  async function loadPlansMgmt() {
+    var tbody = document.getElementById('plans-mgmt-tbody');
+    var search = (document.getElementById('plans-search') || {}).value || '';
+    try {
+      var items = await API.adminGetAllLessonPlans(1, search.trim() || undefined);
+      if (!items || !items.length) {
+        tbody.innerHTML = '<tr><td colspan="7"><div class="empty-state"><p>暂无教案数据</p></div></td></tr>';
+        return;
+      }
+      tbody.innerHTML = items.map(function(p) {
+        return '<tr>'
+          + '<td>' + p.id + '</td>'
+          + '<td style="font-weight:500;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="' + escapeHtml(p.title) + '">' + escapeHtml(p.title) + '</td>'
+          + '<td>' + p.user_id + '</td>'
+          + '<td>' + (p.template_id || '-') + '</td>'
+          + '<td>' + (p.ai_generated ? '<span class="badge badge-blue">AI</span>' : '<span class="badge badge-gray">手动</span>') + '</td>'
+          + '<td>' + formatDate(p.created_at) + '</td>'
+          + '<td><button class="btn btn-danger btn-sm" onclick="deletePlanItem(' + p.id + ')">删除</button></td>'
+          + '</tr>';
+      }).join('');
+    } catch(e) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#DC2626;padding:20px;">加载失败：' + escapeHtml(e.message) + '</td></tr>';
+    }
+  }
+
+  async function deletePlanItem(id) {
+    if (!confirm('确认删除此教案（ID: ' + id + '）？删除后不可恢复。')) return;
+    try {
+      await API.deleteLessonPlan(id);
+      showToast('教案已删除', 'success');
+      await loadPlansMgmt();
+    } catch(e) {
+      showToast('删除失败：' + e.message, 'error');
+    }
+  }
+
+  init();
+</script>
+</body>
+</html>

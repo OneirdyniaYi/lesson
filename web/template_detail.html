@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>模板详情 — 教案管理平台</title>
+  <link rel="stylesheet" href="/app/css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+</head>
+<body>
+<div class="layout">
+  <div id="sidebar"></div>
+  <div class="main-wrap">
+    <div class="topbar">
+      <h1 id="page-title">模板详情</h1>
+      <div style="margin-left:auto;display:flex;gap:10px;">
+        <button class="btn btn-secondary" onclick="history.back()">← 返回</button>
+        <button class="btn btn-primary" onclick="useTemplate()">使用此模板</button>
+      </div>
+    </div>
+    <div class="content" id="main-content">
+      <div class="spinner-wrap"><div class="spinner"></div></div>
+    </div>
+  </div>
+</div>
+<script src="/app/js/api.js?v=2"></script>
+<script src="/app/js/utils.js"></script>
+<script>
+  if (!requireAuth()) {}
+  var templateId = new URLSearchParams(location.search).get('id');
+  var viewRaw = false;
+
+  async function init() {
+    renderNav('templates');
+    if (!templateId) { showToast('缺少模板ID', 'error'); return; }
+    try {
+      var t = await API.getTemplate(templateId);
+      document.getElementById('page-title').textContent = t.name || t.title;
+      var variables = t.variables || [];
+      document.getElementById('main-content').innerHTML =
+        '<div style="display:flex;gap:20px;">'
+        // 左侧：模板内容
+        + '<div style="flex:1;">'
+        + '<div class="card">'
+        + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">'
+        + '<h3 style="font-size:15px;font-weight:600;">模板内容</h3>'
+        + '<button class="btn btn-secondary btn-sm" onclick="toggleRaw()">' + (viewRaw ? '预览' : '查看原文') + '</button>'
+        + '</div>'
+        + '<div id="template-body" class="markdown-body"></div>'
+        + '</div></div>'
+        // 右侧：变量列表
+        + '<div style="width:260px;">'
+        + '<div class="card">'
+        + '<h3 style="font-size:15px;font-weight:600;margin-bottom:12px;">📌 模板变量</h3>'
+        + (variables.length
+            ? variables.map(function(v) { return '<div style="padding:8px 0;border-bottom:1px solid #F3F4F6;font-size:13px;color:#374151;">{{' + escapeHtml(v) + '}}</div>'; }).join('')
+            : '<p style="color:#9CA3AF;font-size:13px;">无变量</p>')
+        + '</div>'
+        + '<div style="margin-top:12px;">'
+        + '<button class="btn btn-primary btn-full" onclick="useTemplate()">✨ 使用此模板创建教案</button>'
+        + '</div></div>'
+        + '</div>';
+
+      renderContent(t.content || t.body || '');
+    } catch(e) {
+      document.getElementById('main-content').innerHTML = '<div class="empty-state"><div class="icon">⚠️</div><p>' + escapeHtml(e.message) + '</p></div>';
+    }
+  }
+
+  var _rawContent = '';
+  function renderContent(raw) {
+    _rawContent = raw;
+    var el = document.getElementById('template-body');
+    if (!el) return;
+    if (viewRaw) {
+      el.innerHTML = '<pre style="white-space:pre-wrap;font-size:13px;">' + escapeHtml(raw) + '</pre>';
+    } else {
+      el.innerHTML = marked.parse(raw || '暂无内容');
+    }
+  }
+
+  function toggleRaw() {
+    viewRaw = !viewRaw;
+    renderContent(_rawContent);
+    document.querySelector('[onclick="toggleRaw()"]').textContent = viewRaw ? '预览' : '查看原文';
+  }
+
+  function useTemplate() {
+    window.location.href = '/app/lesson_plan_create.html?template_id=' + templateId;
+  }
+
+  init();
+</script>
+</body>
+</html>

@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>模板库 — 教案管理平台</title>
+  <link rel="stylesheet" href="/app/css/style.css">
+  <style>
+    /* Modal overlay */
+    .modal-overlay {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,.45);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-overlay.active { display: flex; }
+    .modal-box {
+      background: #fff;
+      border-radius: 12px;
+      width: 600px;
+      max-width: 92vw;
+      max-height: 85vh;
+      overflow-y: auto;
+      box-shadow: 0 20px 60px rgba(0,0,0,.25);
+      animation: modalIn .2s ease;
+    }
+    @keyframes modalIn { from { opacity:0; transform:translateY(-20px); } to { opacity:1; transform:translateY(0); } }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 24px 16px;
+      border-bottom: 1px solid #E5E7EB;
+    }
+    .modal-header h2 { margin: 0; font-size: 18px; color: #1F2937; }
+    .modal-close {
+      background: none; border: none; font-size: 22px; color: #9CA3AF;
+      cursor: pointer; padding: 4px 8px; border-radius: 6px;
+    }
+    .modal-close:hover { background: #F3F4F6; color: #374151; }
+    .modal-body { padding: 20px 24px; }
+    .modal-footer {
+      padding: 16px 24px 20px;
+      border-top: 1px solid #E5E7EB;
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+    .form-group { margin-bottom: 16px; }
+    .form-group label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: #374151;
+      margin-bottom: 6px;
+    }
+    .form-group input[type="text"],
+    .form-group textarea,
+    .form-group select {
+      width: 100%;
+      padding: 8px 12px;
+      border: 1px solid #D1D5DB;
+      border-radius: 8px;
+      font-size: 14px;
+      color: #1F2937;
+      box-sizing: border-box;
+      transition: border-color .15s;
+    }
+    .form-group input:focus,
+    .form-group textarea:focus,
+    .form-group select:focus {
+      outline: none;
+      border-color: #6366F1;
+      box-shadow: 0 0 0 3px rgba(99,102,241,.1);
+    }
+    .form-group textarea { resize: vertical; min-height: 120px; font-family: monospace; }
+    .form-group .hint { font-size: 12px; color: #9CA3AF; margin-top: 4px; }
+
+    /* File upload area */
+    .file-upload-area {
+      border: 2px dashed #D1D5DB;
+      border-radius: 10px;
+      padding: 32px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all .2s;
+      background: #FAFAFA;
+    }
+    .file-upload-area:hover { border-color: #6366F1; background: #F5F3FF; }
+    .file-upload-area.has-file { border-color: #10B981; background: #ECFDF5; }
+    .file-upload-area .icon { font-size: 36px; margin-bottom: 8px; }
+    .file-upload-area .text { font-size: 14px; color: #6B7280; }
+    .file-upload-area .filename { font-size: 14px; color: #059669; font-weight: 600; margin-top: 4px; }
+    .file-upload-area input[type="file"] { display: none; }
+
+    /* Checkbox row */
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .checkbox-row input[type="checkbox"] { width: 16px; height: 16px; accent-color: #6366F1; }
+    .checkbox-row label { font-size: 14px; color: #374151; margin-bottom: 0; font-weight: 400; }
+
+    /* Action buttons in topbar area */
+    .topbar-actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    .btn-success {
+      background: #059669;
+      color: #fff;
+      border: none;
+      padding: 8px 18px;
+      border-radius: 8px;
+      font-size: 14px;
+      cursor: pointer;
+      transition: background .15s;
+    }
+    .btn-success:hover { background: #047857; }
+    .btn-outline {
+      background: #fff;
+      color: #6366F1;
+      border: 1px solid #6366F1;
+      padding: 8px 18px;
+      border-radius: 8px;
+      font-size: 14px;
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .btn-outline:hover { background: #F5F3FF; }
+  </style>
+</head>
+<body>
+<div class="layout">
+  <div id="sidebar"></div>
+  <div class="main-wrap">
+    <div class="topbar" style="display:flex;justify-content:space-between;align-items:center;">
+      <h1>模板库</h1>
+      <div class="topbar-actions">
+        <button class="btn-outline" onclick="openUploadModal()">📤 上传模板</button>
+        <button class="btn-success" onclick="openCreateModal()">✏️ 创建模板</button>
+      </div>
+    </div>
+    <div class="content">
+      <div class="search-bar">
+        <input type="text" id="search-input" placeholder="搜索模板名称..." />
+        <button class="btn btn-primary" onclick="doSearch()">搜索</button>
+      </div>
+      <div id="content-area"><div class="spinner-wrap"><div class="spinner"></div></div></div>
+      <div id="pagination-area"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Create Template Modal -->
+<div class="modal-overlay" id="modal-create">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h2>✏️ 创建模板</h2>
+      <button class="modal-close" onclick="closeModal('modal-create')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>模板名称 <span style="color:#EF4444">*</span></label>
+        <input type="text" id="create-name" placeholder="输入模板名称" />
+      </div>
+      <div class="form-group">
+        <label>模板描述</label>
+        <input type="text" id="create-desc" placeholder="简要描述模板用途（可选）" />
+      </div>
+      <div class="form-group">
+        <label>模板内容 <span style="color:#EF4444">*</span></label>
+        <textarea id="create-content" placeholder="输入模板内容，支持 Markdown 格式...&#10;&#10;可使用 {{变量名}} 作为占位变量" rows="10"></textarea>
+        <div class="hint">支持 Markdown 格式，可使用 {{变量名}} 定义可替换变量</div>
+      </div>
+      <div class="form-group">
+        <div class="checkbox-row">
+          <input type="checkbox" id="create-public" />
+          <label for="create-public">设为公开模板（所有用户可见）</label>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('modal-create')" style="background:#F3F4F6;color:#374151;">取消</button>
+      <button class="btn btn-primary" id="btn-create-submit" onclick="submitCreate()">创建</button>
+    </div>
+  </div>
+</div>
+
+<!-- Upload Template Modal -->
+<div class="modal-overlay" id="modal-upload">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h2>📤 上传模板</h2>
+      <button class="modal-close" onclick="closeModal('modal-upload')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>模板名称 <span style="color:#EF4444">*</span></label>
+        <input type="text" id="upload-name" placeholder="输入模板名称" />
+      </div>
+      <div class="form-group">
+        <label>模板描述</label>
+        <input type="text" id="upload-desc" placeholder="简要描述模板用途（可选）" />
+      </div>
+      <div class="form-group">
+        <label>模板文件 <span style="color:#EF4444">*</span></label>
+        <div class="file-upload-area" id="file-drop-area" onclick="document.getElementById('upload-file').click()">
+          <div class="icon">📁</div>
+          <div class="text">点击选择文件或拖拽到此处</div>
+          <div class="hint" style="margin-top:8px;">支持 .md 和 .docx 格式</div>
+          <div class="filename" id="file-name-display" style="display:none;"></div>
+          <input type="file" id="upload-file" accept=".md,.docx" />
+        </div>
+      </div>
+      <div class="form-group">
+        <div class="checkbox-row">
+          <input type="checkbox" id="upload-public" />
+          <label for="upload-public">设为公开模板（所有用户可见）</label>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('modal-upload')" style="background:#F3F4F6;color:#374151;">取消</button>
+      <button class="btn btn-primary" id="btn-upload-submit" onclick="submitUpload()">上传</button>
+    </div>
+  </div>
+</div>
+
+<script src="/app/js/api.js?v=3"></script>
+<script src="/app/js/utils.js"></script>
+<script>
+  if (!requireAuth()) {}
+
+  async function init() {
+    renderNav('templates');
+    await loadTemplates(1);
+  }
+
+  function doSearch() { loadTemplates(1); }
+
+  async function loadTemplates(page) {
+    var search = document.getElementById('search-input').value.trim();
+    var area = document.getElementById('content-area');
+    area.innerHTML = '<div class="spinner-wrap"><div class="spinner"></div></div>';
+    try {
+      var data = await API.getTemplates(page, search);
+      var items = data.items || data || [];
+      var total = data.total || items.length;
+      var totalPages = Math.ceil(total / 12) || 1;
+
+      if (!items.length) {
+        area.innerHTML = '<div class="empty-state"><div class="icon">📭</div><p>暂无模板</p><p style="color:#9CA3AF;font-size:13px;margin-top:8px;">点击右上角「创建模板」或「上传模板」开始吧</p></div>';
+        document.getElementById('pagination-area').innerHTML = '';
+        return;
+      }
+
+      area.innerHTML = '<div class="card-grid">' + items.map(function(t) {
+        return '<div class="card-item" onclick="location.href=\'/app/template_detail.html?id=' + t.id + '\'">'
+          + '<div class="card-title">' + escapeHtml(t.name || t.title) + '</div>'
+          + (t.is_public ? '<span class="card-tag" style="background:#DBEAFE;color:#1D4ED8;">公开</span>' : '<span class="card-tag" style="background:#FEF3C7;color:#92400E;">私有</span>')
+          + '<div class="card-desc">' + escapeHtml((t.description || '').substring(0, 80)) + '</div>'
+          + '<div style="margin-top:10px;display:flex;gap:6px;justify-content:space-between;align-items:center;">'
+          + '<span class="card-meta">' + formatDate(t.created_at) + '</span>'
+          + '<button class="btn btn-primary btn-sm" onclick="event.stopPropagation();location.href=\'/app/lesson_plan_create.html?template_id=' + t.id + '\'">使用此模板</button>'
+          + '</div></div>';
+      }).join('') + '</div>';
+
+      renderPagination(document.getElementById('pagination-area'), page, totalPages, loadTemplates);
+    } catch(e) {
+      area.innerHTML = '<div class="empty-state"><div class="icon">⚠️</div><p>加载失败：' + escapeHtml(e.message) + '</p></div>';
+    }
+  }
+
+  /* ====== Modal helpers ====== */
+  function openCreateModal() {
+    document.getElementById('create-name').value = '';
+    document.getElementById('create-desc').value = '';
+    document.getElementById('create-content').value = '';
+    document.getElementById('create-public').checked = false;
+    document.getElementById('modal-create').classList.add('active');
+  }
+
+  function openUploadModal() {
+    document.getElementById('upload-name').value = '';
+    document.getElementById('upload-desc').value = '';
+    document.getElementById('upload-file').value = '';
+    document.getElementById('upload-public').checked = false;
+    document.getElementById('file-name-display').style.display = 'none';
+    var dropArea = document.getElementById('file-drop-area');
+    dropArea.classList.remove('has-file');
+    document.getElementById('modal-upload').classList.add('active');
+  }
+
+  function closeModal(id) {
+    document.getElementById(id).classList.remove('active');
+  }
+
+  // Close modal on overlay click
+  document.querySelectorAll('.modal-overlay').forEach(function(el) {
+    el.addEventListener('click', function(e) {
+      if (e.target === el) el.classList.remove('active');
+    });
+  });
+
+  /* ====== Create Template ====== */
+  async function submitCreate() {
+    var name = document.getElementById('create-name').value.trim();
+    var desc = document.getElementById('create-desc').value.trim();
+    var content = document.getElementById('create-content').value.trim();
+    var isPublic = document.getElementById('create-public').checked;
+
+    if (!name) { showToast('请输入模板名称', 'error'); return; }
+    if (!content) { showToast('请输入模板内容', 'error'); return; }
+
+    var btn = document.getElementById('btn-create-submit');
+    btn.disabled = true;
+    btn.textContent = '创建中...';
+
+    try {
+      // Extract variables from content like {{variable_name}}
+      var varMatches = content.match(/\{\{(\w+)\}\}/g) || [];
+      var variables = [];
+      var seen = {};
+      varMatches.forEach(function(m) {
+        var vName = m.replace(/\{\{|\}\}/g, '');
+        if (!seen[vName]) {
+          seen[vName] = true;
+          variables.push({ name: vName, label: vName, type: 'string', required: true });
+        }
+      });
+
+      await API.createTemplate({
+        name: name,
+        description: desc || null,
+        content: content,
+        variables: variables,
+        is_public: isPublic
+      });
+      closeModal('modal-create');
+      showToast('模板创建成功！', 'success');
+      await loadTemplates(1);
+    } catch(e) {
+      showToast('创建失败：' + e.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '创建';
+    }
+  }
+
+  /* ====== Upload Template ====== */
+  // File input change handler
+  document.getElementById('upload-file').addEventListener('change', function() {
+    var file = this.files[0];
+    var nameDisplay = document.getElementById('file-name-display');
+    var dropArea = document.getElementById('file-drop-area');
+    if (file) {
+      nameDisplay.textContent = '📄 ' + file.name;
+      nameDisplay.style.display = 'block';
+      dropArea.classList.add('has-file');
+      // Auto-fill name if empty
+      if (!document.getElementById('upload-name').value.trim()) {
+        var baseName = file.name.replace(/\.(md|docx)$/i, '');
+        document.getElementById('upload-name').value = baseName;
+      }
+    } else {
+      nameDisplay.style.display = 'none';
+      dropArea.classList.remove('has-file');
+    }
+  });
+
+  // Drag & drop support
+  var dropArea = document.getElementById('file-drop-area');
+  ['dragenter', 'dragover'].forEach(function(evt) {
+    dropArea.addEventListener(evt, function(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      dropArea.style.borderColor = '#6366F1';
+      dropArea.style.background = '#F5F3FF';
+    });
+  });
+  ['dragleave', 'drop'].forEach(function(evt) {
+    dropArea.addEventListener(evt, function(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      dropArea.style.borderColor = '';
+      dropArea.style.background = '';
+    });
+  });
+  dropArea.addEventListener('drop', function(e) {
+    var files = e.dataTransfer.files;
+    if (files.length > 0) {
+      var file = files[0];
+      var ext = file.name.split('.').pop().toLowerCase();
+      if (ext !== 'md' && ext !== 'docx') {
+        showToast('仅支持 .md 和 .docx 格式', 'error');
+        return;
+      }
+      document.getElementById('upload-file').files = files;
+      document.getElementById('upload-file').dispatchEvent(new Event('change'));
+    }
+  });
+
+  async function submitUpload() {
+    var name = document.getElementById('upload-name').value.trim();
+    var desc = document.getElementById('upload-desc').value.trim();
+    var fileInput = document.getElementById('upload-file');
+    var isPublic = document.getElementById('upload-public').checked;
+
+    if (!name) { showToast('请输入模板名称', 'error'); return; }
+    if (!fileInput.files.length) { showToast('请选择模板文件', 'error'); return; }
+
+    var btn = document.getElementById('btn-upload-submit');
+    btn.disabled = true;
+    btn.textContent = '上传中...';
+
+    try {
+      var formData = new FormData();
+      formData.append('name', name);
+      formData.append('file', fileInput.files[0]);
+      if (desc) formData.append('description', desc);
+      formData.append('is_public', isPublic);
+
+      await API.uploadTemplate(formData);
+      closeModal('modal-upload');
+      showToast('模板上传成功！', 'success');
+      await loadTemplates(1);
+    } catch(e) {
+      showToast('上传失败：' + e.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '上传';
+    }
+  }
+
+  document.getElementById('search-input').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') doSearch();
+  });
+
+  init();
+</script>
+</body>
+</html>
